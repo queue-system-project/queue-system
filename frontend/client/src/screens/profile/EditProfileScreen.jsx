@@ -8,9 +8,13 @@ import { useMessage } from "../../context/MessageContext";
 
 import { clearAuthData, getUserId } from "../../api/auth/tokenStorage";
 import { authorizedRequest } from "../../api/authorizedRequest";
-import { getProfile } from "../../api/profile/profileApi";
+import { useAuth } from "../../context/AuthContext";
+import * as ImagePicker from "expo-image-picker";
+import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
+import { getProfile, updateProfileImage } from "../../api/profile/profileApi";
 
 export default function EditProfileScreen({ navigation }) {
+    const { user, updateUser } = useAuth();
     const { t } = useLanguage();
     const { showMessage } = useMessage();
 
@@ -106,6 +110,12 @@ export default function EditProfileScreen({ navigation }) {
                 }
             );
 
+            updateUser({
+                ...user,
+                first_name: normalizedFirstName,
+                last_name: normalizedLastName,
+            });
+
             showMessage(t.profileUpdatedSuccessfully, "success");
             navigation.goBack();
 
@@ -118,8 +128,58 @@ export default function EditProfileScreen({ navigation }) {
         }
     };
 
-    const handleChangePhoto = () => {
-        showMessage(t.photoEditingUnavailable, "error");
+    const handleChangePhoto = async () => {
+        if (loading || saving) return;
+
+        try {
+            const result = await ImagePicker.launchImageLibraryAsync({
+                mediaTypes: ["images"],
+                allowsEditing: true,
+                aspect: [1, 1],
+                quality: 1,
+            });
+
+            if (result.canceled) return;
+
+            setSaving(true);
+
+            const context = ImageManipulator.manipulate(
+                result.assets[0].uri
+            );
+
+            context.resize({
+                width: 400,
+                height: 400,
+            });
+
+            const renderedImage = await context.renderAsync();
+
+            const image = await renderedImage.saveAsync({
+                compress: 0.7,
+                format: SaveFormat.JPEG,
+                base64: true,
+            });
+
+            const imageData = `data:image/jpeg;base64,${image.base64}`;
+
+            const response = await updateProfileImage(imageData);
+
+            setProfileImage(response.profile_image);
+
+            updateUser({
+                ...user,
+                profile_image: response.profile_image,
+            });
+
+            showMessage(t.profileUpdatedSuccessfully, "success");
+
+        } catch (error) {
+            console.error("UPDATE PHOTO ERROR:", error);
+            showMessage(t.couldNotUpdateProfile, "error");
+
+        } finally {
+            setSaving(false);
+        }
     };
 
     return (

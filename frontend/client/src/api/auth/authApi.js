@@ -1,7 +1,7 @@
-export const API_URL = "http://127.0.0.1:8000"; // web
+import { getApiErrorMessage } from "../apiError";
 
-// for expo app
-// export const API_URL = "http://192.168.1.3:8000";
+export const API_URL =
+    process.env.EXPO_PUBLIC_API_URL || "http://127.0.0.1:8000";
 
 
 async function request(path, method, body = null) {
@@ -32,9 +32,7 @@ async function request(path, method, body = null) {
         .catch(() => ({}));
 
     if (!response.ok) {
-        throw new Error(
-            data.detail || "Something went wrong"
-        );
+        throw new Error(getApiErrorMessage(data));
     }
 
     return data;

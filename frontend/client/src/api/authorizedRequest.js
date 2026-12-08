@@ -4,6 +4,7 @@ import {
     getRefreshToken,
     saveAuthData,
 } from "./auth/tokenStorage";
+import { getApiErrorMessage } from "./apiError";
 
 import {
     API_URL,
@@ -57,9 +58,10 @@ async function refreshSession() {
         await clearAuthData();
 
         throw new Error(
-            data.detail
-            ||
-            "Authentication required or session expired"
+            getApiErrorMessage(
+                data,
+                "Authentication required or session expired"
+            )
         );
     }
 
@@ -149,11 +151,6 @@ export async function authorizedRequest(
         );
 
 
-    /*
-     * Access token expired.
-     * Refresh it and repeat
-     * the original request once.
-     */
     if (
         response.status
         === 401
@@ -180,11 +177,7 @@ export async function authorizedRequest(
 
 
     if (!response.ok) {
-        throw new Error(
-            data.detail
-            ||
-            "Something went wrong"
-        );
+        throw new Error(getApiErrorMessage(data));
     }
 
 

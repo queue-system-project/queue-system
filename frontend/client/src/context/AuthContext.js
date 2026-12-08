@@ -1,17 +1,39 @@
 import React, {createContext, useContext, useEffect, useState,} from "react";
-
 import {saveAuthData, getAccessToken, getUserId, clearAuthData,} from "../api/auth/tokenStorage";
 import { getUser } from "../api/user/userApi";
+import { registerForPushNotifications } from "../services/pushNotifications";
+import { removePushDevice } from "../api/notifications/pushApi";
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
     const [user, setUser] = useState(null);
     const [loading, setLoading] = useState(true);
+    const [pushDeviceId, setPushDeviceId] = useState(null);
 
     useEffect(() => {
         restoreSession();
     }, []);
+
+    useEffect(() => {
+        if (!user?.id) return;
+
+        let cancelled = false;
+
+        registerForPushNotifications()
+            .then(device => {
+                if (!cancelled && device?.id) {
+                    setPushDeviceId(device.id);
+                }
+            })
+            .catch(error => {
+                console.error("PUSH REGISTRATION ERROR:", error);
+            });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [user?.id]);
 
     const restoreSession = async () => {
         try {
@@ -41,8 +63,17 @@ export function AuthProvider({ children }) {
     };
 
     const signOut = async () => {
-        await clearAuthData();
-        setUser(null);
+        try {
+            if (pushDeviceId) {
+                await removePushDevice(pushDeviceId);
+            }
+        } catch (error) {
+            console.error("PUSH REMOVE ERROR:", error);
+        } finally {
+            setPushDeviceId(null);
+            await clearAuthData();
+            setUser(null);
+        }
     };
 
     const updateUser = (userData) => {

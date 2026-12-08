@@ -8,12 +8,16 @@
     "ios": {
       "supportsTablet": true
     },
-    "android": {},
+    "android": {
+      "package": "com.queuesystem.app",
+      "googleServicesFile": "./google-services.json"
+    },
     "plugins": [
       "expo-font",
       "expo-localization",
       "expo-status-bar",
-      "expo-asset"
+      "expo-asset",
+      "expo-notifications"
     ]
   }
 }

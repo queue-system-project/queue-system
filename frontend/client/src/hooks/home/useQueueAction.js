@@ -5,6 +5,7 @@ import { getUserId } from "../../api/auth/tokenStorage";
 import { createPopupAppointment } from "../../utils/home/homePopupUtils";
 
 import {useLanguage} from "../../context/LanguageContext";
+import useUserRealtime from "../realtime/useUserRealtime";
 
 export default function useQueueAction() {
     const { t } = useLanguage();
@@ -170,14 +171,24 @@ export default function useQueueAction() {
         } finally {
             loadingQueueAction.current = false;
         }
-    }, []);
+    }, [t.locale, t.min]);
+
+    const handleRealtimeUpdate = useCallback(() => {
+        loadQueueAction();
+    }, [loadQueueAction]);
+
+    const connected = useUserRealtime(handleRealtimeUpdate);
 
     useEffect(() => {
         loadQueueAction();
 
-        const interval = setInterval(loadQueueAction, 3000);
+        const interval = setInterval(
+            loadQueueAction,
+            connected ? 60000 : 10000
+        );
+
         return () => clearInterval(interval);
-    }, [loadQueueAction]);
+    }, [loadQueueAction, connected]);
 
     useEffect(() => {
         const timer = setInterval(() => {

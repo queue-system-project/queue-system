@@ -5,7 +5,7 @@ import {View, Text, TextInput, TouchableOpacity, ActivityIndicator,
 import { useLanguage } from "../../context/LanguageContext";
 import { useMessage } from "../../context/MessageContext";
 import { authStyles as styles } from "../../styles/auth/authStyles";
-import { verifyUser, resendVerificationUser, forgotPasswordUser } from "../../api/auth/authApi";
+import { verifyUser, resendVerificationUser, forgotPasswordUser, verifyResetCodeUser } from "../../api/auth/authApi";
 
 export default function CodeScreen({ navigation, route }) {
     const login = route?.params?.login || "";
@@ -75,10 +75,13 @@ export default function CodeScreen({ navigation, route }) {
             setLoading(true);
 
             if (flow === "reset") {
+                await verifyResetCodeUser({ login, code });
+
                 navigation.navigate("ResetPassword", {
                     login,
                     verificationCode: code,
                 });
+
                 return;
             }
 

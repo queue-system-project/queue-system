@@ -31,3 +31,13 @@ export function changePassword(
         }
     );
 }
+
+export async function updateProfileImage(profileImage) {
+    return authorizedRequest(
+        "/api/users/me/profile-image",
+        "PUT",
+        {
+            profile_image: profileImage,
+        }
+    );
+}
