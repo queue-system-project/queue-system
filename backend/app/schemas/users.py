@@ -125,3 +125,12 @@ class ChangePasswordRequest(BaseModel):
 
 class ChangePasswordResponse(BaseModel):
     message: str
+    message: str
+
+class UpdateProfileImageRequest(BaseModel):
+    profile_image: str = Field(max_length=700000)
+
+
+class UpdateProfileImageResponse(BaseModel):
+    message: str
+    profile_image: str

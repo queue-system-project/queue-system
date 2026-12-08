@@ -45,6 +45,10 @@ from app.core.security import (
     unauthorized,
 )
 
+import base64
+import binascii
+from app.schemas.users import UpdateProfileImageRequest, UpdateProfileImageResponse
+
 router = APIRouter(prefix="/api/auth", tags=["Auth"])
 users_router = APIRouter(prefix="/api/users", tags=["Users"])
 
@@ -525,4 +529,46 @@ async def change_password(
 
     return {
         "message": "Password changed successfully",
+    }
+
+@users_router.put(
+    "/me/profile-image",
+    response_model=UpdateProfileImageResponse,
+)
+async def update_profile_image(
+    data: UpdateProfileImageRequest,
+    current_user=Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    prefix = "data:image/jpeg;base64,"
+
+    if not data.profile_image.startswith(prefix):
+        raise HTTPException(400, "Invalid image format")
+
+    try:
+        image = base64.b64decode(
+            data.profile_image[len(prefix):],
+            validate=True,
+        )
+    except (ValueError, binascii.Error):
+        raise HTTPException(400, "Invalid image data")
+
+    if len(image) > 500 * 1024:
+        raise HTTPException(413, "Image is too large")
+
+    if not image.startswith(b"\xff\xd8\xff"):
+        raise HTTPException(400, "Invalid JPEG image")
+
+    user = await db.get(User, current_user.id)
+
+    if user is None:
+        raise HTTPException(404, "User not found")
+
+    user.profile_image = data.profile_image
+
+    await db.commit()
+
+    return {
+        "message": "Profile image updated successfully",
+        "profile_image": user.profile_image,
     }
