@@ -2,7 +2,13 @@
 
 Powiadomienia i aktualizacje w czasie rzeczywistym opisano w
 [docs/notifications-realtime.md](docs/notifications-realtime.md).
-Przed uruchomieniem z istniejącą bazą należy zastosować migracje 001–010.
+Przed uruchomieniem należy zastosować brakujące migracje 001–013 w kolejności numerów.
+Nie należy ponownie uruchamiać całego zestawu na zaktualizowanej bazie:
+migracja 012 tworzy tabele bez sprawdzania, czy już istnieją.
+Skrypt `backend/scripts/seed_queue_demo_v2.sql` służy do wypełnienia lokalnej
+bazy `queue_system` po migracjach. Uzupełnia brakujące kategorie i odmawia
+ponownego utworzenia tego samego zestawu danych demonstracyjnych.
+Wybór kanału email/SMS i lokalną weryfikację opisano w [docs/auth-channels.md](docs/auth-channels.md).
 Obliczanie ETA, terminy potwierdzeń i ograniczenia opisano w
 [docs/eta-confirmations.md](docs/eta-confirmations.md).
 
