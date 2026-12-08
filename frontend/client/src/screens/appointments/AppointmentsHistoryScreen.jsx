@@ -79,7 +79,7 @@ function mapHistoryAppointment(item, locale) {
 
     const clientName = client ? [client.first_name, client.last_name].filter(Boolean).join(" ") : "";
 
-    const appointmentDate = item.actual_start ?? item.actual_end ?? null;
+    const appointmentDate = item.actual_start ?? item.actual_end ?? item.planned_start ?? null;
 
     const standardDuration = item.standard_duration ?? service?.standard_duration ?? null;
 
@@ -269,7 +269,7 @@ function HistoryCard({ appointment, navigation }) {
             </View>
 
             {/* RATE VISIT */}
-            {!appointment.rated && (
+            {appointment.status === "done" && !appointment.rated && (
                 <TouchableOpacity
                     style={styles.rateButton}
                     activeOpacity={0.9}
@@ -343,7 +343,8 @@ export default function AppointmentsHistoryScreen({ navigation }) {
 
             groups[section].push(appointment);
             return groups;
-        }
+        },
+        {}
     );
 
     return (
