@@ -100,7 +100,8 @@ async def set_institution_schedule(institution_id: UUID, data: InstitutionSchedu
         db.add_all(InstitutionHours(institution_id=institution_id, **row.model_dump()) for row in data.intervals)
         db.add_all(InstitutionHoliday(institution_id=institution_id, **row.model_dump()) for row in data.holidays)
         await validate_bookings(db, institution_id)
-        record(db, user, "save_schedule", "institution", institution_id, data.model_dump())
+        # Trwały zakres instytucji chroni odczyt audytu po zmianie lub usunięciu obiektu.
+        record(db, user, "save_schedule", "institution", institution_id, data.model_dump(), institution_id=institution_id)
     return {"timezone": "Europe/Warsaw", **data.model_dump()}
 
 
@@ -115,7 +116,8 @@ async def set_employee_schedule(employee_id: UUID, data: EmployeeSchedule,
         await db.execute(delete(EmployeeHours).where(EmployeeHours.employee_id == employee_id))
         db.add_all(EmployeeHours(employee_id=employee_id, **row.model_dump()) for row in data.intervals)
         await validate_bookings(db, institution_id)
-        record(db, user, "save_schedule", "employee", employee_id, data.model_dump())
+        # Trwały zakres instytucji chroni odczyt audytu po zmianie lub usunięciu obiektu.
+        record(db, user, "save_schedule", "employee", employee_id, data.model_dump(), institution_id=institution_id)
     return {"timezone": "Europe/Warsaw", **data.model_dump()}
 
 
@@ -197,14 +199,14 @@ async def create_holiday(
 
         await validate_bookings(db, institution_id)
 
+        # Trwały zakres instytucji chroni odczyt audytu po zmianie lub usunięciu obiektu.
         record(
             db,
             user,
             "create_holiday",
             "institution_holiday",
             row.id,
-            data.model_dump(),
-        )
+            data.model_dump(), institution_id=institution_id)
 
         return {
             "id": row.id,
@@ -266,6 +268,7 @@ async def update_holiday(
 
         await validate_bookings(db, institution_id)
 
+        # Trwały zakres instytucji chroni odczyt audytu po zmianie lub usunięciu obiektu.
         record(
             db,
             user,
@@ -273,8 +276,7 @@ async def update_holiday(
             "institution_holiday",
             row.id,
             data.model_dump(),
-            old,
-        )
+            old, institution_id=institution_id)
 
         return {
             "id": row.id,
@@ -314,12 +316,12 @@ async def delete_holiday(
 
         await db.delete(row)
 
+        # Trwały zakres instytucji chroni odczyt audytu po zmianie lub usunięciu obiektu.
         record(
             db,
             user,
             "delete_holiday",
             "institution_holiday",
-            row.id,
-        )
+            row.id, institution_id=institution_id)
 
     return Response(status_code=204)

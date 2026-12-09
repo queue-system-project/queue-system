@@ -1,7 +1,7 @@
 from uuid import UUID
 from datetime import date
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Response, Query
 from pydantic import BaseModel
 from sqlalchemy import select, delete, text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -17,8 +17,9 @@ from app.core.access import require_admin, require_institution
 from app.core.audit import record
 from app.core.access import require_employee
 from app.core.business_time import business_date, ZONE_NAME
-from app.services.staff_dashboard import day_summary
-from app.schemas.staff import StaffContextResponse, EmployeeDashboardResponse, CurrentVisitResponse
+from app.services.staff_dashboard import day_summary, appointments
+from app.services.staff_analytics import analytics
+from app.schemas.staff import StaffContextResponse, EmployeeDashboardResponse, CurrentVisitResponse, StaffAnalyticsResponse, StaffAppointmentResponse
 from app.schemas.employees import (
     CreateEmployeeRequest,
     UpdateEmployeeRequest,
@@ -72,6 +73,7 @@ async def employee_response(db, employee):
         last_name=user.last_name if user else None,
         employee_status=employee.employee_status,
         service_ids=service_ids,
+        room=employee.room,
     )
 
 
@@ -119,6 +121,13 @@ async def ensure_no_active_visit(db, employee_id):
         raise HTTPException(
             409, "Finish or cancel the active visit first"
         )
+
+
+async def protect_admin_membership(db, employee):
+    # Zwykłe CRUD pracownika nie może omijać ochrony własnego dostępu administratora.
+    account = await db.get(User, employee.user_id) if employee.user_id else None
+    if account and account.role == "admin":
+        raise HTTPException(409, "Use the administrator management endpoint to remove admin access")
 
 
 async def lock_management(db, institution_id, actor):
@@ -197,6 +206,31 @@ async def employee_dashboard(employee_id: UUID, day: date | None = None,
     return {"employee_id": employee.id, "institution_id": employee.institution_id,
             "date": selected, "timezone": ZONE_NAME, **summary,
             "current_visit": CurrentVisitResponse.model_validate(current) if current else None}
+
+
+# Karty przyjęć mają ten sam zakres dostępu co panel pracownika.
+@router.get("/employees/{employee_id}/appointments", response_model=list[StaffAppointmentResponse])
+async def employee_appointments(employee_id: UUID, day: date | None = None,
+        limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0),
+        user=Depends(get_current_user), db=Depends(get_db)):
+    employee = await find_employee(db, employee_id)
+    if user.role == "admin":
+        await require_admin(db, user, employee.institution_id)
+    else:
+        await require_employee(db, user, employee_id)
+    return await appointments(db, employee.institution_id, day or business_date(), limit, offset, employee_id)
+
+
+# Zakres wykresów jest identyczny jak zakres panelu, także dla administratora.
+@router.get("/employees/{employee_id}/analytics", response_model=StaffAnalyticsResponse)
+async def employee_analytics(employee_id: UUID, day: date | None = None,
+                             user=Depends(get_current_user), db=Depends(get_db)):
+    employee = await find_employee(db, employee_id)
+    if user.role == "admin":
+        await require_admin(db, user, employee.institution_id)
+    else:
+        await require_employee(db, user, employee_id)
+    return await analytics(db, employee.institution_id, day or business_date(), employee_id)
 
 
 @router.get(
@@ -640,6 +674,7 @@ async def create_employee(
             user_id=data.user_id,
             institution_id=data.institution_id,
             employee_status="active",
+            room=data.room,
         )
         db.add(employee)
         await db.flush()
@@ -661,7 +696,8 @@ async def create_employee(
         await db.flush()
         response = await employee_response(db, employee)
         # Audyt zatwierdzany razem ze zmianą pozwala wskazać jej autora.
-        record(db, actor, "save_employee", "employee", employee.id, response.model_dump())
+        # Trwały zakres instytucji chroni odczyt audytu po zmianie lub usunięciu obiektu.
+        record(db, actor, "save_employee", "employee", employee.id, response.model_dump(), institution_id=employee.institution_id)
 
     return response
 
@@ -681,6 +717,9 @@ async def update_employee(
 
         await ensure_no_active_visit(db, employee.id)
 
+        if data.employee_status == "inactive":
+            await protect_admin_membership(db, employee)
+
         if data.employee_status == "active":
             user = (
                 await db.get(User, employee.user_id)
@@ -698,6 +737,9 @@ async def update_employee(
         )
 
         employee.employee_status = data.employee_status
+        # Pominięcie nowego pola zachowuje gabinet zapisany przez starszego klienta API.
+        if "room" in data.model_fields_set:
+            employee.room = data.room
 
         # PUT замінює весь список призначених послуг.
         await db.execute(
@@ -717,7 +759,8 @@ async def update_employee(
         await db.flush()
         response = await employee_response(db, employee)
         # Audyt zatwierdzany razem ze zmianą pozwala wskazać jej autora.
-        record(db, actor, "save_employee", "employee", employee.id, response.model_dump())
+        # Trwały zakres instytucji chroni odczyt audytu po zmianie lub usunięciu obiektu.
+        record(db, actor, "save_employee", "employee", employee.id, response.model_dump(), institution_id=employee.institution_id)
 
     return response
 
@@ -735,9 +778,11 @@ async def delete_employee(
         employee = await lock_managed_employee(db, employee_id, actor)
 
         await ensure_no_active_visit(db, employee.id)
+        await protect_admin_membership(db, employee)
         employee.employee_status = "inactive"
         # Wyłączenie zachowuje historię pracownika; audyt zapisuje wykonawcę.
-        record(db, actor, "disable", "employee", employee.id)
+        # Trwały zakres instytucji chroni odczyt audytu po zmianie lub usunięciu obiektu.
+        record(db, actor, "disable", "employee", employee.id, institution_id=employee.institution_id)
 
     return Response(status_code=204)
 @router.get("/employees/{employee_id}/services")
@@ -794,76 +839,13 @@ async def set_employee_services(
     db=Depends(get_db),
 ):
     async with db.begin():
-        employee = await db.get(Employee, employee_id)
-
-        if employee is None:
-            raise HTTPException(
-                status_code=404,
-                detail="Employee not found",
-            )
-
-        await require_admin(
-            db,
-            user,
-            employee.institution_id,
-        )
-
-        service_ids = list(dict.fromkeys(data.service_ids))
-
-        if service_ids:
-            services = (
-                await db.scalars(
-                    select(Service).where(
-                        Service.id.in_(service_ids)
-                    )
-                )
-            ).all()
-
-            found_ids = {service.id for service in services}
-
-            missing = [
-                service_id
-                for service_id in service_ids
-                if service_id not in found_ids
-            ]
-
-            if missing:
-                raise HTTPException(
-                    status_code=404,
-                    detail="One or more services not found",
-                )
-
-            wrong_institution = [
-                service.id
-                for service in services
-                if service.institution_id
-                != employee.institution_id
-            ]
-
-            if wrong_institution:
-                raise HTTPException(
-                    status_code=400,
-                    detail=(
-                        "Employee can only be assigned "
-                        "to services from the same institution"
-                    ),
-                )
-
-        await db.execute(
-            delete(EmployeeService).where(
-                EmployeeService.employee_id == employee_id
-            )
-        )
-
-        for service_id in service_ids:
-            db.add(
-                EmployeeService(
-                    employee_id=employee_id,
-                    service_id=service_id,
-                )
-            )
-
-    return {
-        "employee_id": employee_id,
-        "service_ids": service_ids,
-    }
+        # Alternatywny endpoint stosuje te same blokady i ochronę rezerwacji co edycja pracownika.
+        employee = await lock_managed_employee(db, employee_id, user)
+        await ensure_no_active_visit(db, employee.id)
+        service_ids = await validate_services(db, employee.institution_id, data.service_ids)
+        await db.execute(delete(EmployeeService).where(EmployeeService.employee_id == employee_id))
+        db.add_all(EmployeeService(employee_id=employee_id, service_id=value) for value in service_ids)
+        # Trwały zakres instytucji chroni odczyt audytu po zmianie lub usunięciu obiektu.
+        record(db, user, "assign_services", "employee", employee.id,
+               {"service_ids": service_ids}, institution_id=employee.institution_id)
+    return {"employee_id": employee_id, "service_ids": service_ids}

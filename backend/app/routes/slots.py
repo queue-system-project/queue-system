@@ -220,7 +220,8 @@ async def create_slot(
 
         response = SlotResponse.model_validate(slot)
         # Audyt i slot zapisują się w tej samej transakcji.
-        record(db, user, "save_slot", "slot", slot.id, response.model_dump())
+        # Trwały zakres instytucji chroni odczyt audytu po zmianie lub usunięciu obiektu.
+        record(db, user, "save_slot", "slot", slot.id, response.model_dump(), institution_id=service.institution_id)
 
     return response
 
@@ -268,7 +269,8 @@ async def update_slot(
         await db.flush()
         response = SlotResponse.model_validate(slot)
         # Audyt i slot zapisują się w tej samej transakcji.
-        record(db, user, "save_slot", "slot", slot.id, response.model_dump())
+        # Trwały zakres instytucji chroni odczyt audytu po zmianie lub usunięciu obiektu.
+        record(db, user, "save_slot", "slot", slot.id, response.model_dump(), institution_id=service.institution_id)
 
     return response
 
@@ -286,7 +288,8 @@ async def delete_slot(
 
         await ensure_not_linked(db, slot.id)
         # Zachowujemy dane usuwanego slotu w audycie.
-        record(db, user, "delete", "slot", slot.id, old_data=SlotResponse.model_validate(slot).model_dump())
+        # Trwały zakres instytucji chroni odczyt audytu po zmianie lub usunięciu obiektu.
+        record(db, user, "delete", "slot", slot.id, old_data=SlotResponse.model_validate(slot).model_dump(), institution_id=service.institution_id)
         await db.delete(slot)
 
     return Response(status_code=204)

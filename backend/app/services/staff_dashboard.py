@@ -5,6 +5,23 @@ from app.models.queue import QueueEntry
 from app.models.visit import Visit
 from app.models.catalog import Service
 from app.core.business_time import day_bounds
+from app.models.users import User
+from app.schemas.queue import QueueResponse
+
+
+async def appointments(db, institution_id, day, limit, offset, employee_id=None):
+    # Nazwiska udostępnia wyłącznie chroniony odczyt personelu, bez prywatnych kontaktów.
+    query = (select(QueueEntry, User.first_name, User.last_name, Service.name, Visit.id)
+             .join(User, User.id == QueueEntry.client_id).join(Service, Service.id == QueueEntry.service_id)
+             .outerjoin(Visit, Visit.queue_entry_id == QueueEntry.id)
+             .where(QueueEntry.institution_id == institution_id, QueueEntry.queue_date == day))
+    if employee_id is not None:
+        query = query.where(QueueEntry.employee_id == employee_id)
+    rows = (await db.execute(query.order_by(QueueEntry.scheduled_at, QueueEntry.created_at, QueueEntry.id)
+                            .limit(limit).offset(offset))).all()
+    return [{**{field: getattr(entry, field, None) for field in QueueResponse.model_fields}, "client_first_name": first,
+             "client_last_name": last, "service_name": name, "visit_id": visit_id}
+            for entry, first, last, name, visit_id in rows]
 
 
 async def day_summary(db, institution_id, day, employee_id=None):

@@ -3,6 +3,7 @@ from datetime import date
 from uuid import UUID
 from pydantic import BaseModel, field_serializer
 from app.schemas.visit import VisitResponse
+from app.schemas.queue import QueueResponse
 
 
 class MembershipResponse(BaseModel):
@@ -47,3 +48,49 @@ class AdminDashboardResponse(DaySummaryResponse):
     employees: int
     waiting: int
     in_service: int
+
+
+class HourlyVisitsResponse(BaseModel):
+    hour: str
+    visits_started: int
+
+
+class EmployeeLoadResponse(BaseModel):
+    employee_id: UUID
+    first_name: str | None
+    last_name: str | None
+    room: str | None
+    completed: int
+    confirmed: int
+    active_queue: int
+    average_visit_minutes: float | None
+    work_minutes: float | None
+    idle_minutes: float | None
+    shift_active: bool
+
+
+class ServiceLoadResponse(BaseModel):
+    service_id: UUID
+    name: str
+    is_active: bool
+    status_counts: dict[str, int]
+    active_queue: int
+    queue_capacity_remaining: int | None
+    max_delay_minutes: int
+
+
+class StaffAnalyticsResponse(BaseModel):
+    institution_id: UUID
+    employee_id: UUID | None
+    date: date
+    timezone: str
+    visits_started_by_hour: list[HourlyVisitsResponse]
+    employees: list[EmployeeLoadResponse]
+    services: list[ServiceLoadResponse]
+
+
+class StaffAppointmentResponse(QueueResponse):
+    client_first_name: str | None
+    client_last_name: str | None
+    service_name: str
+    visit_id: UUID | None

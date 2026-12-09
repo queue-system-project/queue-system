@@ -2,7 +2,7 @@
 
 Powiadomienia i aktualizacje w czasie rzeczywistym opisano w
 [docs/notifications-realtime.md](docs/notifications-realtime.md).
-Przed uruchomieniem należy zastosować brakujące migracje 001–013 w kolejności numerów.
+Przed uruchomieniem należy zastosować brakujące migracje 001–014 w kolejności numerów.
 Nie należy ponownie uruchamiać całego zestawu na zaktualizowanej bazie:
 migracja 012 tworzy tabele bez sprawdzania, czy już istnieją.
 Skrypt `backend/scripts/seed_queue_demo_v2.sql` służy do wypełnienia lokalnej
@@ -38,3 +38,5 @@ Nieobecność i zamknięcie dnia: [docs/day-closure.md](docs/day-closure.md).
 Rezerwacje i godziny pracy: [docs/calendar-working-hours.md](docs/calendar-working-hours.md).
 
 Konta, administracja i raporty: [docs/auth-reports-administration.md](docs/auth-reports-administration.md).
+Migracja 014 dodaje trwały zakres instytucji do audytu; należy wykonać ją przed
+uruchomieniem nowych endpointów administracyjnych.
