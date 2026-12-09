@@ -1,4 +1,5 @@
 from uuid import UUID
+from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel
@@ -14,6 +15,10 @@ from app.routes.users import get_db
 from app.core.security import get_current_user
 from app.core.access import require_admin, require_institution
 from app.core.audit import record
+from app.core.access import require_employee
+from app.core.business_time import business_date, ZONE_NAME
+from app.services.staff_dashboard import day_summary
+from app.schemas.staff import StaffContextResponse, EmployeeDashboardResponse, CurrentVisitResponse
 from app.schemas.employees import (
     CreateEmployeeRequest,
     UpdateEmployeeRequest,
@@ -152,6 +157,47 @@ async def get_employees(
         await employee_response(db, employee)
         for employee in result.scalars().all()
     ]
+
+# Stała ścieżka musi poprzedzać parametr UUID; zwracamy wszystkie aktywne
+# przypisania, aby aplikacja nie wybierała przypadkowo pierwszej instytucji.
+@router.get("/employees/me", response_model=StaffContextResponse)
+async def my_memberships(user=Depends(get_current_user), db=Depends(get_db)):
+    if user.role not in ("employee", "admin"):
+        raise HTTPException(403, "Staff access required")
+    rows = (await db.execute(select(Employee, Institution.name)
+        .join(Institution, Institution.id == Employee.institution_id)
+        .where(Employee.user_id == user.id, Employee.employee_status == "active")
+        .order_by(Institution.name, Employee.id))).all()
+    return {"user_id": user.id, "role": user.role, "memberships": [
+        {"employee_id": employee.id, "institution_id": employee.institution_id,
+         "institution_name": name, "room": employee.room}
+        for employee, name in rows]}
+
+
+# Panel pracownika ma własny zakres danych; administrator wymaga członkostwa
+# w tej samej instytucji, a pracownik może odczytać wyłącznie własny panel.
+@router.get("/employees/{employee_id}/dashboard", response_model=EmployeeDashboardResponse)
+async def employee_dashboard(employee_id: UUID, day: date | None = None,
+        user=Depends(get_current_user), db=Depends(get_db)):
+    employee = await find_employee(db, employee_id)
+    if user.role == "admin":
+        await require_admin(db, user, employee.institution_id)
+    else:
+        await require_employee(db, user, employee_id)
+    selected = day or business_date()
+    summary = await day_summary(db, employee.institution_id, selected, employee.id)
+    # Bieżący przyjęty klient pozostaje widoczny także po północy.
+    # Dla historycznego dnia nie mieszamy stanu bieżącego z raportem.
+    current = None
+    if selected == business_date():
+        current = await db.scalar(select(Visit).join(Service, Service.id == Visit.service_id)
+            .where(Visit.employee_id == employee.id, Visit.status == "in_service",
+                   Service.institution_id == employee.institution_id)
+            .order_by(Visit.actual_start, Visit.id).limit(1))
+    return {"employee_id": employee.id, "institution_id": employee.institution_id,
+            "date": selected, "timezone": ZONE_NAME, **summary,
+            "current_visit": CurrentVisitResponse.model_validate(current) if current else None}
+
 
 @router.get(
     "/employees/{employee_id}/details"

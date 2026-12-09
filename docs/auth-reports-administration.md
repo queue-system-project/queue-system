@@ -145,6 +145,48 @@ bez przerw i świąt. Bez skonfigurowanego grafiku ma wartość `null`.
 Grafik do obliczenia raportu jest utrwalany przy pierwszym zamknięciu, aby
 późniejsza edycja godzin nie zmieniała historycznej podstawy obliczeń.
 
+## Kontekst personelu i panele dzienne
+
+Po zalogowaniu `GET /api/employees/me` zwraca `user_id`, `role` oraz listę
+`memberships` z polami `employee_id`, `institution_id`, `institution_name`
+i `room`. Lista obejmuje tylko własne aktywne przypisania. Pusta lista
+oznacza brak aktywnego przypisania; przy kilku elementach aplikacja powinna
+umożliwić wybór instytucji. Konto klienta otrzymuje 403.
+
+`GET /api/employees/{employee_id}/dashboard?day=YYYY-MM-DD` udostępnia panel
+własny pracownika lub panel pracownika instytucji zarządzanej przez
+zalogowanego administratora. `GET /api/institutions/{institution_id}/dashboard`
+wymaga aktywnego przypisania administratora do wskazanej instytucji i przyjmuje
+ten sam opcjonalny parametr `day`. Bez parametru obowiązuje dzisiejsza data
+w strefie `Europe/Warsaw`.
+
+Wspólne pola odpowiedzi:
+
+- `status_counts`: liczba zapisów dla każdego statusu, według `queue_date`;
+- `entries_total`: wszystkie zapisy wybranego dnia, także zakończone i anulowane;
+- `clients_total`: liczba różnych klientów w tych zapisach;
+- `active_queue`: suma `waiting`, `confirmed` i `in_service`;
+- `average_visit_minutes` i `average_delay_minutes`: średnie dla zakończonych
+  wizyt rozpoczętych w wybranym lokalnym dniu; brak pomiarów oznacza `null`;
+- `date`, `timezone` i `institution_id`: zakres danych.
+
+Panel pracownika dodatkowo zwraca `employee_id` i `current_visit` z identyfikatorem
+wizyty potrzebnym do jej zakończenia. Dla dzisiejszego dnia pokazuje także wizytę
+rozpoczętą przed północą, jeżeli nadal trwa. Dla innego dnia pole jest `null`.
+Czasy `actual_start` i `actual_end` mają oznaczenie UTC (`Z`).
+
+Panel administratora zachowuje liczbowe pola `services`, `employees`, `waiting`
+i `in_service`. Dwa pierwsze opisują bieżącą liczbę aktywnych usług i aktywnych
+przypisań personelu z aktywnym kontem; nie są historycznym stanem zatrudnienia.
+`waiting` nie obejmuje potwierdzonych zapisów, które są osobno w `status_counts`.
+Przypisanie administracyjne także wlicza się do `employees`.
+
+Podsumowanie jest odczytem aktualnego stanu bazy, a nie archiwalnym raportem
+zamknięcia dnia. Nie przelicza ETA i nie zmienia statusów. Po zdarzeniu WebSocket
+aplikacja może pobrać je ponownie. Dane makiet wykresów obciążenia godzinowego
+nie są częścią tego kontraktu; liczba zapisów nie określa liczby wolnych terminów.
+Schematy odpowiedzi są dostępne w Swaggerze. Zmiany nie wymagają nowej migracji.
+
 ## Weryfikacja
 
 Testy używają przechwytywania emaili zamiast realnego SMTP. Sprawdzają TLS,

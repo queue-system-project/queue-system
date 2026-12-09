@@ -17,6 +17,9 @@ from app.schemas.catalog import ServiceResponse, InstitutionResponse
 from app.schemas.queue import QueueResponse
 from app.core.audit import record, AuditLog
 from app.models.users import User
+from app.core.business_time import business_date, ZONE_NAME
+from app.services.staff_dashboard import day_summary
+from app.schemas.staff import AdminDashboardResponse
 router = APIRouter(prefix="/api", tags=["Administration"])
 
 class AdminAddRequest(BaseModel):
@@ -227,56 +230,34 @@ async def institution_history(institution_id: UUID, day: date | None = None,
         query = query.where(QueueEntry.employee_id.in_(own) | (QueueEntry.missed_by == user.id))
     return (await db.scalars(query.order_by(QueueEntry.queue_date.desc(), QueueEntry.created_at.desc(), QueueEntry.id)
                              .limit(limit).offset(offset))).all()
-@router.get("/institutions/{institution_id}/dashboard")
+# Liczniki kolejki dotyczą wskazanego dnia, zamiast sumować również przyszłe
+# rezerwacje. Dotychczasowe pola liczbowe pozostają zgodne z klientami API.
+@router.get("/institutions/{institution_id}/dashboard", response_model=AdminDashboardResponse)
 async def admin_dashboard(
     institution_id: UUID,
+    day: date | None = None,
     user=Depends(get_current_user),
     db=Depends(get_db),
 ):
     await require_admin(db, user, institution_id)
-
-    services_count = await db.scalar(
-        select(func.count(Service.id)).where(
-            Service.institution_id == institution_id,
-            Service.is_active.is_(True),
-        )
-    )
-
-    employees_count = await db.scalar(
-        select(func.count(Employee.id)).where(
-            Employee.institution_id == institution_id,
-            Employee.employee_status == "active",
-        )
-    )
-
-    queue_count = await db.scalar(
-        select(func.count(QueueEntry.id)).where(
-            QueueEntry.institution_id == institution_id,
-            QueueEntry.status.in_(("waiting", "confirmed", "in_service")),
-        )
-    )
-
-    waiting_count = await db.scalar(
-        select(func.count(QueueEntry.id)).where(
-            QueueEntry.institution_id == institution_id,
-            QueueEntry.status == "waiting",
-        )
-    )
-
-    in_service_count = await db.scalar(
-        select(func.count(QueueEntry.id)).where(
-            QueueEntry.institution_id == institution_id,
-            QueueEntry.status == "in_service",
-        )
-    )
-
+    selected = day or business_date()
+    summary = await day_summary(db, institution_id, selected)
+    services_count = await db.scalar(select(func.count(Service.id)).where(
+        Service.institution_id == institution_id, Service.is_active.is_(True)))
+    employees_count = await db.scalar(select(func.count(Employee.id)).join(User, User.id == Employee.user_id).where(
+        Employee.institution_id == institution_id, Employee.employee_status == "active", User.is_active.is_(True)))
     return {
+        "institution_id": institution_id,
+        "date": selected,
+        "timezone": ZONE_NAME,
         "services": services_count or 0,
         "employees": employees_count or 0,
-        "active_queue": queue_count or 0,
-        "waiting": waiting_count or 0,
-        "in_service": in_service_count or 0,
+        **summary,
+        "waiting": summary["status_counts"]["waiting"],
+        "in_service": summary["status_counts"]["in_service"],
     }
+
+
 @router.get("/institutions/{institution_id}/admins")
 async def get_institution_admins(
     institution_id: UUID,
