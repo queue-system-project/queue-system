@@ -8,6 +8,18 @@ DO $$ BEGIN
  IF current_database() <> 'queue_system' THEN
    RAISE EXCEPTION 'Expected local queue_system; got %', current_database();
  END IF;
+ -- Czysta baza po migracjach nie zawiera kategorii; dodajemy brakujące
+ -- bez zmiany istniejących identyfikatorów, nazw i danych zespołu.
+ INSERT INTO institution_categories (name, key) VALUES
+ ('Healthcare', 'healthcare'),
+ ('Banking & Finance', 'banking_finance'),
+ ('Government Services', 'government_services'),
+ ('Beauty & Wellness', 'beauty_wellness'),
+ ('Education', 'education'),
+ ('Transport', 'transport'),
+ ('Insurance', 'insurance'),
+ ('Legal Services', 'legal_services')
+ ON CONFLICT (key) DO NOTHING;
  IF (SELECT count(*) FROM institution_categories WHERE key IN ('healthcare','banking_finance','government_services','beauty_wellness','education','transport','insurance','legal_services')) <> 8 THEN
    RAISE EXCEPTION 'Missing demo categories';
  END IF;

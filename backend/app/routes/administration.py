@@ -9,7 +9,7 @@ from app.core.security import get_current_user
 from app.core.access import require_admin, require_self, require_institution
 from app.routes.queue import lock_service
 from app.routes.employees import lock_management
-from app.models.catalog import Institution, Service
+from app.models.catalog import Institution, Service, InstitutionCategory
 from app.models.queue import QueueEntry
 from app.models.settings import SystemSettings
 from app.models.employees import Employee
@@ -17,10 +17,48 @@ from app.schemas.catalog import ServiceResponse, InstitutionResponse
 from app.schemas.queue import QueueResponse
 from app.core.audit import record, AuditLog
 from app.models.users import User
+from app.core.business_time import business_date, ZONE_NAME
+from app.services.staff_dashboard import day_summary, appointments
+from app.schemas.staff import AdminDashboardResponse, StaffAnalyticsResponse, StaffAppointmentResponse
+from app.services.staff_analytics import analytics
 router = APIRouter(prefix="/api", tags=["Administration"])
 
 class AdminAddRequest(BaseModel):
     user_id: UUID
+
+
+class InstitutionPatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    description: str | None = Field(default=None, max_length=5000)
+    address: str | None = Field(default=None, max_length=1000)
+    phone: str | None = Field(default=None, max_length=20)
+    email: str | None = Field(default=None, max_length=60)
+    category_id: UUID | None = None
+    latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude: float | None = Field(default=None, ge=-180, le=180)
+    photo_url: str | None = Field(default=None, max_length=2000)
+
+
+# Edycja danych instytucji nie przyjmuje godzin pracy ani uprawnień z formularza profilu.
+@router.patch("/institutions/{institution_id}", response_model=InstitutionResponse)
+async def edit_institution(institution_id: UUID, data: InstitutionPatch,
+                           user=Depends(get_current_user), db=Depends(get_db)):
+    async with db.begin():
+        await lock_management(db, institution_id, user)
+        row = await db.get(Institution, institution_id)
+        values = data.model_dump(exclude_unset=True)
+        if "name" in values and (values["name"] is None or not values["name"].strip()):
+            raise HTTPException(422, "Institution name cannot be empty")
+        if values.get("category_id") is not None and await db.get(InstitutionCategory, values["category_id"]) is None:
+            raise HTTPException(404, "Category not found")
+        old = InstitutionResponse.model_validate(row).model_dump()
+        for key, value in values.items():
+            setattr(row, key, value)
+        # Trwały zakres instytucji chroni odczyt audytu po zmianie lub usunięciu obiektu.
+        record(db, user, "update", "institution", row.id, values, old, institution_id=row.id)
+        await db.flush()
+        return InstitutionResponse.model_validate(row)
 
 class ServiceWrite(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -66,7 +104,9 @@ async def get_audit_logs(
             detail="Admin access required",
         )
 
-    query = select(AuditLog)
+    # Filtr obejmuje również odczyt bez parametru instytucji; nie wolno ujawniać globalnego audytu.
+    allowed = select(Employee.institution_id).where(Employee.user_id == user.id, Employee.employee_status == "active")
+    query = select(AuditLog).where(AuditLog.institution_id.in_(allowed))
 
     if admin_id is not None:
         query = query.where(AuditLog.admin_id == admin_id)
@@ -85,6 +125,9 @@ async def get_audit_logs(
             user,
             institution_id,
         )
+
+    if institution_id is not None:
+        query = query.where(AuditLog.institution_id == institution_id)
 
     query = (
         query
@@ -125,10 +168,9 @@ async def get_audit_log(
             detail="Admin access required",
         )
 
-    row = await db.get(
-        AuditLog,
-        log_id,
-    )
+    # Ten sam zakres chroni odczyt pojedynczego wpisu po UUID.
+    allowed = select(Employee.institution_id).where(Employee.user_id == user.id, Employee.employee_status == "active")
+    row = await db.scalar(select(AuditLog).where(AuditLog.id == log_id, AuditLog.institution_id.in_(allowed)))
 
     if row is None:
         raise HTTPException(
@@ -153,7 +195,8 @@ async def create_service(data: ServiceCreate, user=Depends(get_current_user), db
         await lock_management(db, data.institution_id, user)
         row = Service(id=uuid4(), **data.model_dump())
         db.add(row)
-        record(db, user, "create", "service", row.id, data.model_dump())
+        # Trwały zakres instytucji chroni odczyt audytu po zmianie lub usunięciu obiektu.
+        record(db, user, "create", "service", row.id, data.model_dump(), institution_id=row.institution_id)
         await db.flush()
         return ServiceResponse.model_validate(row)
 
@@ -168,7 +211,8 @@ async def update_service(service_id: UUID, data: ServiceWrite, user=Depends(get_
         old = ServiceResponse.model_validate(row).model_dump()
         for key, value in data.model_dump().items():
             setattr(row, key, value)
-        record(db, user, "update", "service", row.id, data.model_dump(), old)
+        # Trwały zakres instytucji chroni odczyt audytu po zmianie lub usunięciu obiektu.
+        record(db, user, "update", "service", row.id, data.model_dump(), old, institution_id=row.institution_id)
         await db.flush()
         return ServiceResponse.model_validate(row)
 
@@ -180,7 +224,8 @@ async def disable_service(service_id: UUID, user=Depends(get_current_user), db=D
         await require_admin(db, user, row.institution_id)
         await ensure_empty(db, row.id)
         row.is_active = False
-        record(db, user, "disable", "service", row.id)
+        # Trwały zakres instytucji chroni odczyt audytu po zmianie lub usunięciu obiektu.
+        record(db, user, "disable", "service", row.id, institution_id=row.institution_id)
     return Response(status_code=204)
 
 
@@ -201,7 +246,8 @@ async def set_settings(institution_id: UUID, data: SettingsWrite, user=Depends(g
             db.add(row)
         for key, value in data.model_dump().items():
             setattr(row, key, value)
-        record(db, user, "update_settings", "institution", institution_id, data.model_dump())
+        # Trwały zakres instytucji chroni odczyt audytu po zmianie lub usunięciu obiektu.
+        record(db, user, "update_settings", "institution", institution_id, data.model_dump(), institution_id=institution_id)
     return data.model_dump()
 
 
@@ -227,56 +273,51 @@ async def institution_history(institution_id: UUID, day: date | None = None,
         query = query.where(QueueEntry.employee_id.in_(own) | (QueueEntry.missed_by == user.id))
     return (await db.scalars(query.order_by(QueueEntry.queue_date.desc(), QueueEntry.created_at.desc(), QueueEntry.id)
                              .limit(limit).offset(offset))).all()
-@router.get("/institutions/{institution_id}/dashboard")
+# Liczniki kolejki dotyczą wskazanego dnia, zamiast sumować również przyszłe
+# rezerwacje. Dotychczasowe pola liczbowe pozostają zgodne z klientami API.
+@router.get("/institutions/{institution_id}/dashboard", response_model=AdminDashboardResponse)
 async def admin_dashboard(
     institution_id: UUID,
+    day: date | None = None,
     user=Depends(get_current_user),
     db=Depends(get_db),
 ):
     await require_admin(db, user, institution_id)
-
-    services_count = await db.scalar(
-        select(func.count(Service.id)).where(
-            Service.institution_id == institution_id,
-            Service.is_active.is_(True),
-        )
-    )
-
-    employees_count = await db.scalar(
-        select(func.count(Employee.id)).where(
-            Employee.institution_id == institution_id,
-            Employee.employee_status == "active",
-        )
-    )
-
-    queue_count = await db.scalar(
-        select(func.count(QueueEntry.id)).where(
-            QueueEntry.institution_id == institution_id,
-            QueueEntry.status.in_(("waiting", "confirmed", "in_service")),
-        )
-    )
-
-    waiting_count = await db.scalar(
-        select(func.count(QueueEntry.id)).where(
-            QueueEntry.institution_id == institution_id,
-            QueueEntry.status == "waiting",
-        )
-    )
-
-    in_service_count = await db.scalar(
-        select(func.count(QueueEntry.id)).where(
-            QueueEntry.institution_id == institution_id,
-            QueueEntry.status == "in_service",
-        )
-    )
-
+    selected = day or business_date()
+    summary = await day_summary(db, institution_id, selected)
+    services_count = await db.scalar(select(func.count(Service.id)).where(
+        Service.institution_id == institution_id, Service.is_active.is_(True)))
+    employees_count = await db.scalar(select(func.count(Employee.id)).join(User, User.id == Employee.user_id).where(
+        Employee.institution_id == institution_id, Employee.employee_status == "active", User.is_active.is_(True)))
     return {
+        "institution_id": institution_id,
+        "date": selected,
+        "timezone": ZONE_NAME,
         "services": services_count or 0,
         "employees": employees_count or 0,
-        "active_queue": queue_count or 0,
-        "waiting": waiting_count or 0,
-        "in_service": in_service_count or 0,
+        **summary,
+        "waiting": summary["status_counts"]["waiting"],
+        "in_service": summary["status_counts"]["in_service"],
     }
+
+
+# Karty przyjęć udostępniają nazwiska tylko administratorowi własnej instytucji.
+@router.get("/institutions/{institution_id}/appointments", response_model=list[StaffAppointmentResponse])
+async def institution_appointments(institution_id: UUID, day: date | None = None,
+        limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0),
+        user=Depends(get_current_user), db=Depends(get_db)):
+    await require_admin(db, user, institution_id)
+    return await appointments(db, institution_id, day or business_date(), limit, offset)
+
+
+# Wykresy korzystają z rzeczywistych wizyt, a nie danych demonstracyjnych interfejsu.
+@router.get("/institutions/{institution_id}/analytics", response_model=StaffAnalyticsResponse)
+async def institution_analytics(institution_id: UUID, day: date | None = None,
+                               user=Depends(get_current_user), db=Depends(get_db)):
+    await require_admin(db, user, institution_id)
+    return await analytics(db, institution_id, day or business_date())
+
+
 @router.get("/institutions/{institution_id}/admins")
 async def get_institution_admins(
     institution_id: UUID,
@@ -389,6 +430,7 @@ async def add_institution_admin(
 
         account.role = "admin"
 
+        # Trwały zakres instytucji chroni odczyt audytu po zmianie lub usunięciu obiektu.
         record(
             db,
             user,
@@ -401,8 +443,7 @@ async def add_institution_admin(
             },
             {
                 "role": old_role,
-            },
-        )
+            }, institution_id=institution_id)
 
     return {
         "user_id": account.id,
@@ -480,6 +521,7 @@ async def remove_institution_admin(
         if other_active_membership is None:
             account.role = "client"
 
+        # Trwały zakres instytucji chroni odczyt audytu po zmianie lub usunięciu obiektu.
         record(
             db,
             user,
@@ -494,7 +536,6 @@ async def remove_institution_admin(
             {
                 "role": old_role,
                 "membership_status": old_status,
-            },
-        )
+            }, institution_id=institution_id)
 
     return Response(status_code=204)
