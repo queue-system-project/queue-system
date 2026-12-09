@@ -1,5 +1,6 @@
 import React from "react";
 import { Image, Text, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 
 import { adminScreensStyles as styles } from "../../styles/admin/adminScreensStyle";
 
@@ -22,10 +23,12 @@ export default function EmployeeAvatar({ employee, size }) {
                     source={{ uri: employee.profile_image }}
                     style={styles.employeeAvatarImage}
                 />
-            ) : (
+            ) : getInitials(employee) ? (
                 <Text style={[styles.employeeInitials, size && { fontSize: size / 3 }]}>
                     {getInitials(employee)}
                 </Text>
+            ) : (
+                <Ionicons name="person" size={(size ?? 56) / 2.2} color="#5657C4"/>
             )}
         </View>
     );

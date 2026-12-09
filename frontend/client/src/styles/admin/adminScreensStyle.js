@@ -1063,4 +1063,201 @@ export const adminScreensStyles = StyleSheet.create({
     editHoursCell: {
         flex: 1,
     },
+
+    // =========================
+    // Compact select / inline fields
+    // =========================
+
+    compactField: {
+        height: 36,
+        minWidth: 64,
+        paddingHorizontal: 14,
+        gap: 8,
+        borderRadius: 18,
+    },
+
+    compactFieldText: {
+        flexGrow: 0,
+        flexShrink: 0,
+        flexBasis: "auto",
+        fontSize: 12,
+    },
+
+    compactOptions: {
+        maxHeight: 180,
+    },
+
+    inlineFieldRow: {
+        flexDirection: "row",
+        justifyContent: "space-between",
+        alignItems: "flex-start",
+        marginTop: 22,
+    },
+
+    inlineFieldLabel: {
+        marginTop: 9,
+        fontSize: 14,
+        color: "#111111",
+        fontFamily: "Montserrat-Medium",
+    },
+
+    textAreaField: {
+        minHeight: 110,
+        paddingVertical: 14,
+        paddingHorizontal: 22,
+        borderWidth: 1,
+        borderColor: "#DDDDDD",
+        borderRadius: 20,
+    },
+
+    textAreaText: {
+        flex: 1,
+        minHeight: 80,
+        fontSize: 12,
+        lineHeight: 17,
+        color: "#111111",
+        fontFamily: "Montserrat-Regular",
+        textAlignVertical: "top",
+        outlineStyle: "none",
+    },
+
+    // =========================
+    // Edit institution
+    // =========================
+
+    editInstitutionPhoto: {
+        width: 120,
+        height: 120,
+        borderRadius: 60,
+    },
+
+    editInstitutionPhotoEmpty: {
+        backgroundColor: "#EEEEF9",
+        justifyContent: "center",
+        alignItems: "center",
+    },
+
+    editMapContainer: {
+        width: "100%",
+        height: 180,
+        borderRadius: 20,
+        overflow: "hidden",
+    },
+
+    editMap: {
+        width: "100%",
+        height: "100%",
+    },
+
+    editMapRemove: {
+        position: "absolute",
+        top: -6,
+        right: -6,
+        width: 22,
+        height: 22,
+        borderRadius: 11,
+        backgroundColor: "#5657C4",
+        justifyContent: "center",
+        alignItems: "center",
+    },
+
+    editMapEmpty: {
+        height: 180,
+        justifyContent: "center",
+        alignItems: "center",
+        borderWidth: 1,
+        borderColor: "#DDDDDD",
+        borderRadius: 20,
+    },
+
+    // =========================
+    // Service employees picker
+    // =========================
+
+    employeePicker: {
+        marginTop: 10,
+        paddingTop: 12,
+        paddingHorizontal: 12,
+        paddingBottom: 4,
+        borderWidth: 1,
+        borderColor: "#DDDDDD",
+        borderRadius: 20,
+    },
+
+    employeePickerSearch: {
+        height: 40,
+        marginBottom: 6,
+        paddingHorizontal: 14,
+    },
+
+    employeePickerRow: {
+        flexDirection: "row",
+        alignItems: "center",
+        paddingVertical: 12,
+        borderBottomWidth: 1,
+        borderBottomColor: "#EEEEEE",
+    },
+
+    employeePickerName: {
+        flex: 1,
+        marginLeft: 12,
+        fontSize: 13,
+        color: "#111111",
+        fontFamily: "Montserrat-Medium",
+    },
+
+    checkCircle: {
+        width: 22,
+        height: 22,
+        borderRadius: 11,
+        borderWidth: 1,
+        borderColor: "#DDDDDD",
+        justifyContent: "center",
+        alignItems: "center",
+    },
+
+    checkCircleActive: {
+        borderColor: "#5657C4",
+        backgroundColor: "#5657C4",
+    },
+
+    // =========================
+    // Offer settings
+    // =========================
+
+    offsetChips: {
+        flexDirection: "row",
+        flexWrap: "wrap",
+        gap: 14,
+        marginTop: 20,
+    },
+
+    offsetChip: {
+        minWidth: 64,
+        height: 32,
+        paddingHorizontal: 14,
+        justifyContent: "center",
+        alignItems: "center",
+        borderWidth: 1,
+        borderColor: "#DDDDDD",
+        borderRadius: 16,
+    },
+
+    offsetChipText: {
+        fontSize: 12,
+        color: "#111111",
+        fontFamily: "Montserrat-Regular",
+    },
+
+    offsetChipRemove: {
+        position: "absolute",
+        top: -9,
+        right: -9,
+        width: 20,
+        height: 20,
+        borderRadius: 10,
+        backgroundColor: "#5657C4",
+        justifyContent: "center",
+        alignItems: "center",
+    },
 });

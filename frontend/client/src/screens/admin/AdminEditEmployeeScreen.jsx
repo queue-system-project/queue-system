@@ -9,22 +9,13 @@ import EmployeeAvatar from "../../components/admin/EmployeeAvatar";
 import { useLanguage } from "../../context/LanguageContext";
 import { useMessage } from "../../context/MessageContext";
 import { adminEmployeesMock } from "../../constants/admin/adminEmployeesMock";
-import { adminInstitutionMock, adminServicesMock } from "../../constants/admin/adminInstitutionMock";
+import { adminServicesMock } from "../../constants/admin/adminInstitutionMock";
+import { DAYS, TIMES, isValidEmail } from "../../constants/admin/adminFormOptions";
 import { adminScreensStyles as styles } from "../../styles/admin/adminScreensStyle";
-
-const DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
 
 // Specjalne wartości w polach godzin; ustawienie jednej ustawia oba pola dnia.
 const HOLIDAY = "holiday";
 const DAY_OFF = "dayOff";
-
-// Godziny co 30 min od 06:00 do 22:00.
-const TIMES = Array.from({ length: 33 }, (_, index) => {
-    const minutes = 6 * 60 + index * 30;
-    const hh = String(Math.floor(minutes / 60)).padStart(2, "0");
-    const mm = String(minutes % 60).padStart(2, "0");
-    return `${hh}:${mm}`;
-});
 
 const buildDays = employee => {
     const holidays = employee.holidays ?? [];
@@ -42,6 +33,19 @@ const buildDays = employee => {
     });
 };
 
+const EMPTY_EMPLOYEE = {
+    title: "",
+    first_name: "",
+    last_name: "",
+    email: "",
+    room: null,
+    status: "offline",
+    profile_image: null,
+    service_ids: [],
+    working_hours: [0, 1, 2, 3, 4].map(day => ({ day_of_week: day, start_time: "10:00", end_time: "17:00" })),
+    holidays: [],
+};
+
 const isSpecial = value => value === HOLIDAY || value === DAY_OFF;
 
 export default function AdminEditEmployeeScreen({ navigation, route }) {
@@ -49,21 +53,20 @@ export default function AdminEditEmployeeScreen({ navigation, route }) {
     const { showMessage } = useMessage();
 
     // TODO: podmienić na dane pracownika z API.
-    const employee = route?.params?.employee ?? adminEmployeesMock[0];
+    // mode "create": ten sam formularz służy do tworzenia nowego pracownika.
+    const isCreate = route?.params?.mode === "create";
+    const employee = isCreate
+        ? EMPTY_EMPLOYEE
+        : route?.params?.employee ?? adminEmployeesMock[0];
 
     const [firstName, setFirstName] = useState(employee.first_name ?? "");
     const [lastName, setLastName] = useState(employee.last_name ?? "");
-    const [institutionId, setInstitutionId] = useState(adminInstitutionMock.id);
+    const [email, setEmail] = useState(employee.email ?? "");
     const [room, setRoom] = useState(employee.room ?? null);
     const [serviceIds, setServiceIds] = useState(employee.service_ids ?? []);
     const [days, setDays] = useState(() => buildDays(employee));
 
-    // TODO: lista instytucji i gabinetów z API.
-    const institutionOptions = [{
-        value: adminInstitutionMock.id,
-        label: `${adminInstitutionMock.name}, ${adminInstitutionMock.address}`,
-    }];
-
+    // TODO: lista gabinetów z API.
     const roomOptions = [...new Set(adminEmployeesMock.map(item => item.room).filter(Boolean))]
         .sort()
         .map(value => ({ value, label: value }));
@@ -101,6 +104,11 @@ export default function AdminEditEmployeeScreen({ navigation, route }) {
             return;
         }
 
+        if (!isValidEmail(email.trim())) {
+            showMessage(t.invalidEmailAddress, "error");
+            return;
+        }
+
         const invalidDay = days.findIndex(day => !isSpecial(day.from) && day.from >= day.to);
         if (invalidDay !== -1) {
             showMessage(`${t[DAYS[invalidDay]]}: ${t.editEmployeeInvalidHours}`, "error");
@@ -111,7 +119,7 @@ export default function AdminEditEmployeeScreen({ navigation, route }) {
             ...employee,
             first_name: firstName.trim(),
             last_name: lastName.trim(),
-            institution_id: institutionId,
+            email: email.trim(),
             room,
             service_ids: serviceIds,
             working_hours: days
@@ -123,6 +131,17 @@ export default function AdminEditEmployeeScreen({ navigation, route }) {
         };
 
         // TODO: zapisać przez API (dane pracownika, usługi, godziny pracy).
+        if (isCreate) {
+            // TODO: utworzyć konto pracownika przez API (backend nie ma jeszcze endpointu).
+            // Do tego czasu dopisujemy go do mocka, żeby pojawił się na liście.
+            const nextId = Math.max(0, ...adminEmployeesMock.map(item => item.id)) + 1;
+            adminEmployeesMock.push({ ...updated, id: nextId });
+
+            showMessage(t.createEmployeeSaved, "success");
+            navigation.goBack();
+            return;
+        }
+
         showMessage(t.editEmployeeSaved, "success");
         navigation.popTo("AdminEmployeeDetails", { employee: updated });
     };
@@ -130,7 +149,7 @@ export default function AdminEditEmployeeScreen({ navigation, route }) {
     return (
         <View style={styles.container}>
             <AdminBackHeader
-                title={t.editEmployeeTitle}
+                title={isCreate ? t.createEmployeeTitle : t.editEmployeeTitle}
                 navigation={navigation}
                 actionIcon="checkmark"
                 onAction={handleSave}
@@ -171,12 +190,18 @@ export default function AdminEditEmployeeScreen({ navigation, route }) {
                     />
                 </View>
 
-                <Text style={styles.fieldLabel}>{t.editEmployeeInstitution}</Text>
-                <AdminSelect
-                    value={institutionId}
-                    options={institutionOptions}
-                    onChange={setInstitutionId}
-                />
+                <Text style={styles.fieldLabel}>{t.editEmployeeEmail}</Text>
+                <View style={styles.field}>
+                    <TextInput
+                        value={email}
+                        onChangeText={setEmail}
+                        keyboardType="email-address"
+                        autoCapitalize="none"
+                        placeholder="username@gmail.com"
+                        placeholderTextColor="#858585"
+                        style={styles.fieldText}
+                    />
+                </View>
 
                 <Text style={styles.fieldLabel}>{t.adminRoom}</Text>
                 <AdminSelect

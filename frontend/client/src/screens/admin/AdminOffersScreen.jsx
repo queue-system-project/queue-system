@@ -7,11 +7,10 @@ import AdminBackHeader from "../../components/admin/AdminBackHeader";
 import { useLanguage } from "../../context/LanguageContext";
 import { adminScreensStyles as styles } from "../../styles/admin/adminScreensStyle";
 
-// Pozycje bez screen nie mają jeszcze ekranów ustawień.
 const offerItems = [
-    { titleKey: "offerArrivalConfirmation", screen: null },
-    { titleKey: "offerSpotAvailable", screen: null },
-    { titleKey: "offerLastChance", screen: null },
+    { titleKey: "offerArrivalConfirmation", offerKey: "arrivalConfirmation" },
+    { titleKey: "offerSpotAvailable", offerKey: "spotAvailable" },
+    { titleKey: "offerLastChance", offerKey: "lastChance" },
 ];
 
 export default function AdminOffersScreen({ navigation }) {
@@ -27,8 +26,7 @@ export default function AdminOffersScreen({ navigation }) {
                         key={item.titleKey}
                         style={styles.listItem}
                         activeOpacity={0.8}
-                        disabled={!item.screen}
-                        onPress={() => navigation.navigate(item.screen)}
+                        onPress={() => navigation.navigate("AdminOfferSettings", { offerKey: item.offerKey })}
                     >
                         <Text style={styles.listItemText}>{t[item.titleKey]}</Text>
                         <Ionicons name="chevron-forward" size={24} color="#111111"/>

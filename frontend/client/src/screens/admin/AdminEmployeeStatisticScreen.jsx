@@ -7,7 +7,7 @@ import EmployeeAvatar, { getEmployeeName } from "../../components/admin/Employee
 
 import { useLanguage } from "../../context/LanguageContext";
 import { useAuth } from "../../context/AuthContext";
-import { isShiftActive } from "../../constants/employee/employeePanelMock";
+import { isShiftActive } from "../../utils/employee/shift";
 import { adminEmployeesMock } from "../../constants/admin/adminEmployeesMock";
 import {
     adminEmployeeLiveStatsMock,

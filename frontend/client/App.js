@@ -28,6 +28,9 @@ import AdminAppointmentsScreen from "./src/screens/admin/AdminAppointmentsScreen
 import AdminAppointmentDetailsScreen from "./src/screens/admin/AdminAppointmentDetailsScreen";
 import AdminEmployeeStatisticScreen from "./src/screens/admin/AdminEmployeeStatisticScreen";
 import AdminEditEmployeeScreen from "./src/screens/admin/AdminEditEmployeeScreen";
+import AdminEditInstitutionScreen from "./src/screens/admin/AdminEditInstitutionScreen";
+import AdminEditServiceScreen from "./src/screens/admin/AdminEditServiceScreen";
+import AdminOfferSettingsScreen from "./src/screens/admin/AdminOfferSettingsScreen";
 import EmployeeHomeScreen from "./src/screens/employee/EmployeeHomeScreen";
 import EmployeeQueueScreen from "./src/screens/employee/EmployeeQueueScreen";
 import EmployeeAppointmentScreen from "./src/screens/employee/EmployeeAppointmentScreen";
@@ -37,6 +40,7 @@ import AppointmentsScreen from "./src/screens/appointments/AppointmentsScreen";
 import AppointmentsHistoryScreen from "./src/screens/appointments/AppointmentsHistoryScreen";
 import AppointmentDetailsScreen from "./src/screens/appointments/AppointmentDetailsScreen";
 import EmployeeDetailsScreen from "./src/screens/employee/EmployeeDetailsScreen";
+import EmployeeClientDetailsScreen from "./src/screens/employee/EmployeeClientDetailsScreen";
 import ProfileScreen from "./src/screens/profile/ProfileScreen";
 import ProfileDetailsScreen from "./src/screens/profile/ProfileDetailsScreen";
 import EditProfileScreen from "./src/screens/profile/EditProfileScreen";
@@ -123,6 +127,9 @@ function AppNavigator() {
                 <Stack.Screen name="AdminAppointmentDetails" component={AdminAppointmentDetailsScreen}/>
                 <Stack.Screen name="AdminEmployeeStatistic" component={AdminEmployeeStatisticScreen}/>
                 <Stack.Screen name="AdminEditEmployee" component={AdminEditEmployeeScreen}/>
+                <Stack.Screen name="AdminEditInstitution" component={AdminEditInstitutionScreen}/>
+                <Stack.Screen name="AdminEditService" component={AdminEditServiceScreen}/>
+                <Stack.Screen name="AdminOfferSettings" component={AdminOfferSettingsScreen}/>
                 <Stack.Screen name="EmployeeQueue" component={EmployeeQueueScreen} options={{ animation: "none" }}/>
                 <Stack.Screen name="EmployeeAppointment" component={EmployeeAppointmentScreen} options={{ animation: "none" }}/>
                 <Stack.Screen name="SeeAll" component={SeeAllScreen} />
@@ -131,6 +138,7 @@ function AppNavigator() {
                 <Stack.Screen name="AppointmentsHistory" component={AppointmentsHistoryScreen} options={{ animation: "none" }}/>
                 <Stack.Screen name="AppointmentDetails" component={AppointmentDetailsScreen}/>
                 <Stack.Screen name="EmployeeDetails" component={EmployeeDetailsScreen}/>
+                <Stack.Screen name="EmployeeClientDetails" component={EmployeeClientDetailsScreen}/>
                 <Stack.Screen name="Profile" component={ProfileScreen} ptions={{ animation: "none" }}/>
                 <Stack.Screen name="ProfileDetails" component={ProfileDetailsScreen} />
                 <Stack.Screen name="EditProfile" component={EditProfileScreen} />

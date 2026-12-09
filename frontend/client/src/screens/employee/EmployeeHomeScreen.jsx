@@ -9,13 +9,9 @@ import AppointmentCard from "../../components/admin/AppointmentCard";
 
 import { useLanguage } from "../../context/LanguageContext";
 import { useAuth } from "../../context/AuthContext";
-import {
-    buildEmployeeProfile,
-    employeeLiveStatsMock,
-    employeeQueueLoadMock,
-    isShiftActive,
-} from "../../constants/employee/employeePanelMock";
-import { useEmployeeQueue } from "../../constants/employee/employeeQueueStore";
+import { useEmployeePanel } from "../../store/employeePanelStore";
+import { isShiftActive } from "../../utils/employee/shift";
+import EmployeePanelState from "../../components/employee/EmployeePanelState";
 import { formatDuration } from "../../utils/admin/statsUtils";
 import { adminHomeStyles as homeStyles } from "../../styles/admin/adminHomeStyle";
 import { employeePanelStyles as styles } from "../../styles/employee/employeePanelStyle";
@@ -36,14 +32,13 @@ export default function EmployeeHomeScreen({ navigation }) {
     const { t } = useLanguage();
     const { user } = useAuth();
 
-    // TODO: podmienić na dane pracownika z API.
-    const employee = buildEmployeeProfile(user);
+    const panel = useEmployeePanel(user);
+    const { employee, current, hourlyLoad } = panel;
     const shiftActive = isShiftActive(employee);
-    const live = employeeLiveStatsMock;
-    const { current } = useEmployeeQueue();
+    const live = panel.live;
 
-    // Po zakończeniu zmiany statystyki "na żywo" nie są liczone.
-    const show = value => (shiftActive ? value : "-");
+    // Po zakończeniu zmiany (albo bez danych z API) statystyki "na żywo" nie są liczone.
+    const show = (value, format = v => v) => (shiftActive && value != null ? format(value) : "-");
 
     const formattedDate = new Date().toLocaleDateString(t.locale || "en-GB", {
         day: "numeric",
@@ -52,6 +47,15 @@ export default function EmployeeHomeScreen({ navigation }) {
     });
 
     const openStatistic = () => navigation.navigate("AdminEmployeeStatistic", { employee });
+
+    if (!employee) {
+        return (
+            <View style={homeStyles.container}>
+                <EmployeePanelState panel={panel} user={user}/>
+                <BottomNavigation navigation={navigation} active="home"/>
+            </View>
+        );
+    }
 
     return (
         <View style={homeStyles.container}>
@@ -117,7 +121,7 @@ export default function EmployeeHomeScreen({ navigation }) {
                 {/* CURRENT APPOINTMENT */}
                 <Text style={styles.homeSectionTitle}>{t.currentAppointment}</Text>
 
-                {shiftActive && current ? (
+                {current ? (
                     <View style={{ paddingHorizontal: 23 }}>
                         <AppointmentCard
                             appointment={current}
@@ -137,18 +141,24 @@ export default function EmployeeHomeScreen({ navigation }) {
 
                 {/* QUEUE LOAD */}
                 <Text style={[styles.homeSectionTitle, { marginTop: 10 }]}>{t.employeeQueueLoad}</Text>
-                <QueueLoadChart data={employeeQueueLoadMock}/>
+                {hourlyLoad.length > 0 ? (
+                    <QueueLoadChart data={hourlyLoad}/>
+                ) : (
+                    <View style={styles.emptyBox}>
+                        <Text style={styles.emptyText}>{t.noQueueLoadToday}</Text>
+                    </View>
+                )}
 
                 {/* LIVE STATISTIC */}
                 <Text style={styles.homeSectionTitle}>{t.liveStatistic}</Text>
 
                 <View style={[homeStyles.statsRow, { marginTop: 22 }]}>
-                    <StatCard label={t.statConfirmed} value={show(live.confirmed)} color={GREEN}/>
-                    <StatCard label={t.statAvgTimeService} value={show(`${live.avgServiceMinutes} ${t.min}`)}/>
+                    <StatCard label={t.statConfirmed} value={show(live?.confirmed)} color={GREEN}/>
+                    <StatCard label={t.statAvgTimeService} value={show(live?.avgServiceMinutes, v => `${v} ${t.min}`)}/>
                 </View>
                 <View style={[homeStyles.statsRow, homeStyles.statsRowSpaced]}>
-                    <StatCard label={t.statWorkTime} value={show(formatDuration(live.workMinutes))}/>
-                    <StatCard label={t.statIdleTime} value={show(formatDuration(live.idleMinutes))} color={PURPLE}/>
+                    <StatCard label={t.statWorkTime} value={show(live?.workMinutes, formatDuration)}/>
+                    <StatCard label={t.statIdleTime} value={show(live?.idleMinutes, formatDuration)} color={PURPLE}/>
                 </View>
 
                 <TouchableOpacity style={styles.outlineButton} activeOpacity={0.7} onPress={openStatistic}>

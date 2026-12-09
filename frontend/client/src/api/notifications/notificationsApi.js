@@ -62,6 +62,10 @@ export function mapNotification(
         eventKey.startsWith(
             "report:"
         )
+        ||
+        eventKey.startsWith(
+            "daily-report:"
+        )
     ) {
         type = "statistic";
     }

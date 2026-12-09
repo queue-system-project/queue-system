@@ -1,12 +1,14 @@
-import React from "react";
+import React, { useState } from "react";
 import { ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
 import BottomNavigation from "../../components/BottomNavigation";
 import AdminBackHeader from "../../components/admin/AdminBackHeader";
+import ConfirmDeleteModal from "../../components/admin/ConfirmDeleteModal";
 import EmployeeAvatar from "../../components/admin/EmployeeAvatar";
 
 import { useLanguage } from "../../context/LanguageContext";
+import { useMessage } from "../../context/MessageContext";
 import { adminEmployeesMock } from "../../constants/admin/adminEmployeesMock";
 import { adminServicesMock } from "../../constants/admin/adminInstitutionMock";
 import { EMPLOYEE_STATUSES } from "../../constants/admin/employeeStatuses";
@@ -16,9 +18,22 @@ import { institutionDetailsStyles as hoursStyles } from "../../styles/institutio
 
 export default function AdminEmployeeDetailsScreen({ navigation, route }) {
     const { t } = useLanguage();
+    const { showMessage } = useMessage();
+    const [deleteVisible, setDeleteVisible] = useState(false);
 
     // TODO: podmienić na dane pracownika z API.
     const employee = route?.params?.employee ?? adminEmployeesMock[0];
+
+    const handleDelete = () => {
+        // TODO: usunąć konto pracownika przez API. Do tego czasu usuwamy go z mocka,
+        // żeby zniknął z list.
+        const index = adminEmployeesMock.findIndex(item => item.id === employee.id);
+        if (index !== -1) adminEmployeesMock.splice(index, 1);
+
+        setDeleteVisible(false);
+        showMessage(t.employeeDeleted, "success");
+        navigation.goBack();
+    };
     const status = EMPLOYEE_STATUSES[employee.status] ?? EMPLOYEE_STATUSES.offline;
 
     const services = adminServicesMock.filter(service =>
@@ -131,13 +146,24 @@ export default function AdminEmployeeDetailsScreen({ navigation, route }) {
                     ))}
                 </View>
 
-                {/* TODO: potwierdzenie i usunięcie pracownika przez API */}
-                <TouchableOpacity style={styles.dangerButton} activeOpacity={0.7}>
+                <TouchableOpacity
+                    style={styles.dangerButton}
+                    activeOpacity={0.7}
+                    onPress={() => setDeleteVisible(true)}
+                >
                     <Text style={styles.dangerButtonText}>{t.deleteEmployee}</Text>
                 </TouchableOpacity>
             </ScrollView>
 
             <BottomNavigation navigation={navigation} active="employees"/>
+
+            <ConfirmDeleteModal
+                visible={deleteVisible}
+                question={t.deleteEmployeeQuestion}
+                confirmLabel={t.deleteAccount}
+                onCancel={() => setDeleteVisible(false)}
+                onConfirm={handleDelete}
+            />
         </View>
     );
 }

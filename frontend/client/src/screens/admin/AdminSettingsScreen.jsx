@@ -13,8 +13,8 @@ import { adminScreensStyles } from "../../styles/admin/adminScreensStyle";
 // Pozycje bez screen nie mają jeszcze ekranów.
 const menuItems = [
     { titleKey: "settingsOffers", screen: "AdminOffers" },
-    { titleKey: "settingsCreateService", screen: null },
-    { titleKey: "settingsCreateUser", screen: null },
+    { titleKey: "settingsCreateService", screen: "AdminEditService", params: { mode: "create" } },
+    { titleKey: "settingsCreateUser", screen: "AdminEditEmployee", params: { mode: "create" } },
     { titleKey: "settingsAddHoliday", screen: "AdminHoliday" },
     { titleKey: "changePassword", screen: "ChangePassword" },
     { titleKey: "language", screen: "ChangeLanguage" },
@@ -81,7 +81,7 @@ export default function AdminSettingsScreen({ navigation }) {
                             style={styles.menuItem}
                             activeOpacity={0.8}
                             disabled={!item.screen}
-                            onPress={() => navigation.navigate(item.screen)}
+                            onPress={() => navigation.navigate(item.screen, item.params)}
                         >
                             <Text style={styles.menuText}>{t[item.titleKey]}</Text>
                             <Ionicons name="chevron-forward" size={27} color="#111111"/>

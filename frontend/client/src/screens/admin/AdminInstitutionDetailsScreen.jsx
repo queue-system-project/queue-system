@@ -6,15 +6,16 @@ import AdminBackHeader from "../../components/admin/AdminBackHeader";
 import InstitutionMap from "../../components/InstitutionMap/InstitutionMap";
 
 import { useLanguage } from "../../context/LanguageContext";
+import { getCategoryLabel } from "../../constants/admin/adminFormOptions";
 import { adminInstitutionMock } from "../../constants/admin/adminInstitutionMock";
 import { buildWorkingHours } from "../../utils/workingHours";
 import { institutionDetailsStyles as styles } from "../../styles/institution/institutionDetailsStyle";
 
-export default function AdminInstitutionDetailsScreen({ navigation }) {
+export default function AdminInstitutionDetailsScreen({ navigation, route }) {
     const { t } = useLanguage();
 
     // TODO: podmienić na dane instytucji z API.
-    const institution = adminInstitutionMock;
+    const institution = route?.params?.institution ?? adminInstitutionMock;
     const workingHours = buildWorkingHours(institution.working_hours ?? []);
 
     return (
@@ -23,8 +24,7 @@ export default function AdminInstitutionDetailsScreen({ navigation }) {
                 title={t.institutionDetailsTitle}
                 navigation={navigation}
                 actionIcon="pencil"
-                // TODO: ekran edycji instytucji
-                onAction={() => {}}
+                onAction={() => navigation.navigate("AdminEditInstitution", { institution })}
             />
 
             <ScrollView
@@ -50,7 +50,7 @@ export default function AdminInstitutionDetailsScreen({ navigation }) {
                     <View style={styles.institutionInfo}>
                         <View style={styles.badges}>
                             <View style={styles.categoryBadge}>
-                                <Text style={styles.categoryText}>{institution.category}</Text>
+                                <Text style={styles.categoryText}>{getCategoryLabel(institution.category, t)}</Text>
                             </View>
 
                             <View style={styles.ratingBadge}>

@@ -206,4 +206,139 @@ export const employeePanelStyles = StyleSheet.create({
         color: "#FFFFFF",
         fontFamily: "Montserrat-SemiBold",
     },
+
+    // =========================
+    // Current appointment
+    // =========================
+
+    appointmentContent: {
+        paddingHorizontal: 23,
+        paddingTop: 10,
+        paddingBottom: 140,
+    },
+
+    clientCard: {
+        borderWidth: 1,
+        borderColor: "#DDDDDD",
+        borderRadius: 22,
+        overflow: "hidden",
+    },
+
+    timerBand: {
+        paddingVertical: 18,
+        paddingHorizontal: 22,
+        backgroundColor: "#5657C4",
+    },
+
+    timerLabel: {
+        fontSize: 13,
+        color: "#FFFFFF",
+        fontFamily: "Montserrat-Regular",
+    },
+
+    timerValue: {
+        marginTop: 6,
+        fontSize: 21,
+        color: "#FFFFFF",
+        fontFamily: "Montserrat-SemiBold",
+    },
+
+    clientRow: {
+        flexDirection: "row",
+        alignItems: "flex-start",
+        padding: 18,
+    },
+
+    clientAvatarLarge: {
+        width: 80,
+        height: 80,
+        borderRadius: 40,
+        borderWidth: 1,
+        borderColor: "#DDDDDD",
+        backgroundColor: "#FAFAFA",
+        justifyContent: "center",
+        alignItems: "center",
+    },
+
+    clientInfo: {
+        flex: 1,
+        marginLeft: 16,
+        marginTop: 6,
+    },
+
+    clientNameRow: {
+        flexDirection: "row",
+        alignItems: "flex-start",
+        marginBottom: 10,
+    },
+
+    clientName: {
+        flex: 1,
+        fontSize: 17,
+        color: "#111111",
+        fontFamily: "Montserrat-SemiBold",
+    },
+
+    clientContact: {
+        marginTop: 3,
+        fontSize: 11,
+        color: "#111111",
+        fontFamily: "Montserrat-Regular",
+    },
+
+    clientStatus: {
+        marginTop: 0,
+        marginLeft: 8,
+    },
+
+    notesCard: {
+        marginTop: 18,
+        paddingVertical: 18,
+        paddingHorizontal: 20,
+        borderWidth: 1,
+        borderColor: "#DDDDDD",
+        borderRadius: 22,
+    },
+
+    notesTitle: {
+        fontSize: 16,
+        color: "#111111",
+        fontFamily: "Montserrat-SemiBold",
+    },
+
+    notesText: {
+        marginTop: 10,
+        fontSize: 13,
+        lineHeight: 19,
+        color: "#111111",
+        fontFamily: "Montserrat-Regular",
+    },
+
+    notesEmpty: {
+        color: "#858585",
+    },
+
+    appointmentSectionTitle: {
+        marginTop: 30,
+        marginBottom: 2,
+        fontSize: 17,
+        color: "#111111",
+        fontFamily: "Montserrat-SemiBold",
+    },
+
+    cancelAppointmentButton: {
+        height: 46,
+        marginTop: 14,
+        borderWidth: 1,
+        borderColor: "#DDDDDD",
+        borderRadius: 23,
+        justifyContent: "center",
+        alignItems: "center",
+    },
+
+    cancelAppointmentText: {
+        fontSize: 15,
+        color: "#C0392B",
+        fontFamily: "Montserrat-SemiBold",
+    },
 });

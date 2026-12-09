@@ -3,6 +3,7 @@ import {saveAuthData, getAccessToken, getUserId, clearAuthData,} from "../api/au
 import { getUser } from "../api/user/userApi";
 import { registerForPushNotifications } from "../services/pushNotifications";
 import { removePushDevice } from "../api/notifications/pushApi";
+import { resetEmployeePanel } from "../store/employeePanelStore";
 
 const AuthContext = createContext(null);
 
@@ -63,6 +64,9 @@ export function AuthProvider({ children }) {
     };
 
     const signOut = async () => {
+        // Panel pracownika trzyma połączenia WebSocket i dane poprzedniego konta.
+        resetEmployeePanel();
+
         try {
             if (pushDeviceId) {
                 await removePushDevice(pushDeviceId);

@@ -4,17 +4,15 @@ import { Ionicons } from "@expo/vector-icons";
 
 import BottomNavigation from "../../components/BottomNavigation";
 import AdminSearchBar from "../../components/admin/AdminSearchBar";
-import AppointmentCard, { getClientName } from "../../components/admin/AppointmentCard";
+import AppointmentCard, { getAppointmentClientName } from "../../components/admin/AppointmentCard";
 import QueueBreakdownCard from "../../components/admin/QueueBreakdownCard";
+import EmployeePanelState from "../../components/employee/EmployeePanelState";
 
 import { useLanguage } from "../../context/LanguageContext";
 import { useAuth } from "../../context/AuthContext";
-import {
-    buildEmployeeProfile,
-    employeeQueueStatsMock,
-    isShiftActive,
-} from "../../constants/employee/employeePanelMock";
-import { startAppointment, useEmployeeQueue } from "../../constants/employee/employeeQueueStore";
+import { useMessage } from "../../context/MessageContext";
+import { startAppointment, useEmployeePanel } from "../../store/employeePanelStore";
+import { isShiftActive } from "../../utils/employee/shift";
 import { adminScreensStyles as adminStyles } from "../../styles/admin/adminScreensStyle";
 import { employeePanelStyles as styles } from "../../styles/employee/employeePanelStyle";
 
@@ -42,36 +40,49 @@ function EmptyMessage({ title, text, centered }) {
 export default function EmployeeQueueScreen({ navigation }) {
     const { t } = useLanguage();
     const { user } = useAuth();
+    const { showMessage } = useMessage();
 
     const [search, setSearch] = useState("");
+    const [starting, setStarting] = useState(false);
 
-    // TODO: podmienić na kolejkę pracownika z API.
-    const employee = buildEmployeeProfile(user);
+    const panel = useEmployeePanel(user);
+    const { employee, entries, current: currentEntry, stats } = panel;
     const shiftActive = isShiftActive(employee);
-    const queue = useEmployeeQueue();
 
-    // Po zakończeniu zmiany: maksima z dnia, nikt nie jest obsługiwany ani nie czeka.
-    const endedStats = employeeQueueStatsMock;
+    // Po zakończeniu zmiany: podsumowanie dnia, nikt nie jest obsługiwany ani nie czeka.
     const cards = shiftActive
         ? [
-            { label: t.queueLoad, value: queue.stats.queueLoad },
-            { label: t.delayTime, value: `+ ${queue.stats.delayMinutes} ${t.min}` },
+            { label: t.queueLoad, value: stats.queueLoad },
+            { label: t.delayTime, value: `+ ${stats.delayMinutes} ${t.min}` },
         ]
         : [
-            { label: t.maxQueueLoad, value: endedStats.maxQueueLoad },
-            { label: t.maxDelayTime, value: `${endedStats.maxDelayMinutes} ${t.min}` },
+            { label: t.maxQueueLoad, value: stats.totalToday ?? 0 },
+            { label: t.maxDelayTime, value: `${stats.maxDelayMinutes ?? 0} ${t.min}` },
         ];
-    const breakdown = shiftActive
-        ? queue.stats
-        : { ...endedStats, inService: null, waiting: null };
+    const breakdown = shiftActive ? stats : { ...stats, inService: null, waiting: null };
 
     const query = search.trim().toLowerCase();
-    const matches = item => getClientName(item.client).toLowerCase().includes(query);
+    const matches = item => getAppointmentClientName(item, t).toLowerCase().includes(query);
 
-    const remaining = queue.entries.filter(item => UPCOMING_STATUSES.includes(item.status) && matches(item));
+    const remaining = entries.filter(item => UPCOMING_STATUSES.includes(item.status) && matches(item));
     const next = remaining.find(item => item.status === "waiting") ?? null;
     const upcoming = remaining.filter(item => item !== next);
-    const current = queue.current && matches(queue.current) ? queue.current : null;
+    const current = currentEntry && matches(currentEntry) ? currentEntry : null;
+
+    // Kliknięcie w kartę klienta otwiera jego szczegóły.
+    const openDetails = item => navigation.navigate("EmployeeClientDetails", { appointmentId: item.id });
+
+    const handleStart = async () => {
+        setStarting(true);
+        try {
+            await startAppointment(next.id);
+            navigation.navigate("EmployeeAppointment");
+        } catch (error) {
+            showMessage(error.message || t.actionFailed, "error");
+        } finally {
+            setStarting(false);
+        }
+    };
 
     const renderQueue = () => {
         if (query && !current && remaining.length === 0) {
@@ -82,10 +93,15 @@ export default function EmployeeQueueScreen({ navigation }) {
             <>
                 <Text style={[styles.queueSectionTitle, { marginTop: 24 }]}>{t.currentClient}</Text>
                 {current ? (
-                    <AppointmentCard
-                        appointment={current}
-                        onPress={() => navigation.navigate("EmployeeAppointment")}
-                    />
+                    <AppointmentCard appointment={current} onPress={() => openDetails(current)}>
+                        <TouchableOpacity
+                            style={styles.cardButton}
+                            activeOpacity={0.85}
+                            onPress={() => navigation.navigate("EmployeeAppointment")}
+                        >
+                            <Text style={styles.cardButtonText}>{t.goToAppointment}</Text>
+                        </TouchableOpacity>
+                    </AppointmentCard>
                 ) : (
                     <EmptyMessage title={t.noCurrentAppointment} text={t.noCurrentAppointmentText}/>
                 )}
@@ -93,13 +109,14 @@ export default function EmployeeQueueScreen({ navigation }) {
                 {next && (
                     <>
                         <Text style={styles.queueSectionTitle}>{t.nextClient}</Text>
-                        <AppointmentCard appointment={next}>
+                        <AppointmentCard appointment={next} onPress={() => openDetails(next)}>
                             {/* Nowa wizyta dopiero po zakończeniu bieżącej. */}
-                            {!queue.current && (
+                            {!currentEntry && (
                                 <TouchableOpacity
-                                    style={styles.cardButton}
+                                    style={[styles.cardButton, starting && { opacity: 0.6 }]}
                                     activeOpacity={0.85}
-                                    onPress={() => startAppointment(next.id)}
+                                    disabled={starting}
+                                    onPress={handleStart}
                                 >
                                     <Text style={styles.cardButtonText}>{t.startAppointment}</Text>
                                 </TouchableOpacity>
@@ -112,7 +129,7 @@ export default function EmployeeQueueScreen({ navigation }) {
                     <>
                         <Text style={styles.queueSectionTitle}>{t.upcomingClient}</Text>
                         {upcoming.map(item => (
-                            <AppointmentCard key={item.id} appointment={item}/>
+                            <AppointmentCard key={item.id} appointment={item} onPress={() => openDetails(item)}/>
                         ))}
                     </>
                 )}
@@ -138,30 +155,34 @@ export default function EmployeeQueueScreen({ navigation }) {
                 </TouchableOpacity>
             </View>
 
-            <ScrollView
-                contentContainerStyle={styles.queueContent}
-                showsVerticalScrollIndicator={false}
-                keyboardShouldPersistTaps="handled"
-            >
-                <View style={[adminStyles.statsRow, { marginTop: 24 }]}>
-                    {cards.map(card => (
-                        <LiveCard key={card.label} label={card.label} value={card.value}/>
-                    ))}
-                </View>
+            {employee ? (
+                <ScrollView
+                    contentContainerStyle={styles.queueContent}
+                    showsVerticalScrollIndicator={false}
+                    keyboardShouldPersistTaps="handled"
+                >
+                    <View style={[adminStyles.statsRow, { marginTop: 24 }]}>
+                        {cards.map(card => (
+                            <LiveCard key={card.label} label={card.label} value={card.value}/>
+                        ))}
+                    </View>
 
-                <QueueBreakdownCard stats={breakdown}/>
+                    <QueueBreakdownCard stats={breakdown}/>
 
-                <AdminSearchBar
-                    value={search}
-                    onChangeText={setSearch}
-                    placeholder={t.searchClientName}
-                    style={styles.searchBar}
-                />
+                    <AdminSearchBar
+                        value={search}
+                        onChangeText={setSearch}
+                        placeholder={t.searchClientName}
+                        style={styles.searchBar}
+                    />
 
-                {shiftActive
-                    ? renderQueue()
-                    : <EmptyMessage title={t.shiftEnded} text={t.shiftEndedText} centered/>}
-            </ScrollView>
+                    {shiftActive
+                        ? renderQueue()
+                        : <EmptyMessage title={t.shiftEnded} text={t.shiftEndedText} centered/>}
+                </ScrollView>
+            ) : (
+                <EmployeePanelState panel={panel} user={user}/>
+            )}
 
             <BottomNavigation navigation={navigation} active="queue"/>
         </View>

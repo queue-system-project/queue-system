@@ -7,7 +7,13 @@ import { APPOINTMENT_STATUSES } from "../../constants/admin/appointmentStatuses"
 import { adminScreensStyles as styles } from "../../styles/admin/adminScreensStyle";
 
 export const getClientName = client =>
-    [client.first_name, client.last_name].filter(Boolean).join(" ");
+    [client?.first_name, client?.last_name].filter(Boolean).join(" ");
+
+// Imię klienta albo numer w kolejce, gdy backend nie udostępnia jego danych
+// (pracownik widzi profil tylko obsługiwanego klienta).
+export const getAppointmentClientName = (appointment, t) =>
+    getClientName(appointment.client)
+    || (t.clientInQueue ?? "Client #{n}").replace("{n}", appointment.position ?? "–");
 
 // Karta wizyty: usługa, data i godzina, klient ze statusem.
 // `children` renderuje się na dole karty (np. przycisk akcji).
@@ -15,7 +21,7 @@ export default function AppointmentCard({ appointment, onPress, children }) {
     const { t } = useLanguage();
 
     const status = APPOINTMENT_STATUSES[appointment.status] ?? APPOINTMENT_STATUSES.waiting;
-    const start = new Date(appointment.start);
+    const start = appointment.start ? new Date(appointment.start) : null;
     const locale = t.locale || "en-GB";
 
     return (
@@ -33,7 +39,7 @@ export default function AppointmentCard({ appointment, onPress, children }) {
                     </Text>
                 </View>
 
-                <View style={styles.appointmentBadges}>
+                {!!start && <View style={styles.appointmentBadges}>
                     <View style={styles.dateBadge}>
                         <Text style={styles.badgeText}>
                             {start.toLocaleDateString(locale, {
@@ -54,7 +60,7 @@ export default function AppointmentCard({ appointment, onPress, children }) {
                             })}
                         </Text>
                     </View>
-                </View>
+                </View>}
             </View>
 
             <View style={styles.divider}/>
@@ -65,7 +71,7 @@ export default function AppointmentCard({ appointment, onPress, children }) {
                 </View>
 
                 <Text style={styles.employeeName} numberOfLines={2}>
-                    {getClientName(appointment.client)}
+                    {getAppointmentClientName(appointment, t)}
                 </Text>
 
                 <View style={[styles.statusBadge, { marginTop: 0, backgroundColor: status.color }]}>

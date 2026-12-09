@@ -6,7 +6,7 @@ export const adminInstitutionMock = {
     id: 1,
     name: "Nova Medical Clinic",
     address: "ul. Zielona 24, Warszawa",
-    category: "Zdrowie",
+    category: "Healthcare", // wartość z INSTITUTION_CATEGORIES; wyświetlana po przetłumaczeniu
     rating: 4.5,
     photo_url: null,
     description: "Nowoczesna przychodnia oferująca konsultacje lekarskie, diagnostykę, badania laboratoryjne i szybką obsługę elektroniczną.",

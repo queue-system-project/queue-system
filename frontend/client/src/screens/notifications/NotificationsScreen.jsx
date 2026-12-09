@@ -8,7 +8,7 @@ import BottomNavigation from "../../components/BottomNavigation";
 import EmptyState from "../../components/EmptyState";
 import { useLanguage } from "../../context/LanguageContext";
 import { useAuth } from "../../context/AuthContext";
-import { adminNotificationsMock } from "../../constants/admin/adminNotificationsMock";
+import { openRealtimeSocket } from "../../api/realtime/realtimeSocket";
 
 import {
     getNotifications,
@@ -224,9 +224,6 @@ export default function NotificationsScreen({ navigation }) {
     const { t } = useLanguage();
     const { user } = useAuth();
 
-    // Admin i pracownik dostają raporty dzienne zamiast powiadomień klienta.
-    const isStaff = user?.role === "admin" || user?.role === "employee";
-
     const [notifications, setNotifications] = useState({
         today: [],
         lastWeek: [],
@@ -238,18 +235,6 @@ export default function NotificationsScreen({ navigation }) {
         try {
             if (showLoading) setLoading(true);
 
-            // TODO: admin i pracownik dostają mock, dopóki backend nie wysyła raportów dziennych.
-            if (isStaff) {
-                setNotifications(groupNotifications(
-                    adminNotificationsMock.map(item => ({
-                        ...item,
-                        title: t[item.titleKey],
-                        message: t[item.messageKey],
-                    }))
-                ));
-                return;
-            }
-
             const data = await getNotifications();
             setNotifications(groupNotifications(data));
 
@@ -259,7 +244,7 @@ export default function NotificationsScreen({ navigation }) {
         } finally {
             if (showLoading) setLoading(false);
         }
-    }, [isStaff, t]);
+    }, []);
 
     useFocusEffect(
         useCallback(() => {
@@ -267,15 +252,16 @@ export default function NotificationsScreen({ navigation }) {
         }, [loadNotifications])
     );
 
+    // Nowe powiadomienia przychodzą przez WebSocket (migawka użytkownika z listą powiadomień).
     useEffect(() => {
-        if (isStaff) return undefined;
+        if (!user?.id) return undefined;
 
-        const interval = setInterval(() => {
-            loadNotifications();
-        }, 3000);
-
-        return () => clearInterval(interval);
-    }, [isStaff, loadNotifications]);
+        return openRealtimeSocket(`/ws/user/${user.id}`, message => {
+            if (message?.type === "user_snapshot" && Array.isArray(message.data?.notifications)) {
+                setNotifications(groupNotifications(message.data.notifications));
+            }
+        });
+    }, [user?.id]);
 
     const openNotification = async notification => {
         const updated = {
@@ -298,12 +284,6 @@ export default function NotificationsScreen({ navigation }) {
             ),
         }));
 
-        // TODO: przy API raportów zastąpić przez markNotificationRead.
-        if (isStaff) {
-            const mock = adminNotificationsMock.find(item => item.id === notification.id);
-            if (mock) mock.is_read = true;
-        }
-
         // Statystyka prowadzi do dashboardu admina ze statystykami dnia.
         if (notification.type === "statistic") {
             navigation.navigate("Home");
@@ -313,7 +293,7 @@ export default function NotificationsScreen({ navigation }) {
             });
         }
 
-        if (!notification.read && !isStaff) {
+        if (!notification.read) {
             try {
                 await markNotificationRead(notification.id);
             } catch (error) {

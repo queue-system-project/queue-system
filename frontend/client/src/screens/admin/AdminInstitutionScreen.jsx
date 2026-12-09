@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { Image, ScrollView, Text, TouchableOpacity, View } from "react-native";
+import { useIsFocused } from "@react-navigation/native";
 import { Ionicons } from "@expo/vector-icons";
 
 import BottomNavigation from "../../components/BottomNavigation";
@@ -8,12 +9,16 @@ import AdminSearchBar from "../../components/admin/AdminSearchBar";
 import ServiceStats from "../../components/admin/ServiceStats";
 
 import { useLanguage } from "../../context/LanguageContext";
+import { getCategoryLabel } from "../../constants/admin/adminFormOptions";
 import { adminInstitutionMock, adminServicesMock } from "../../constants/admin/adminInstitutionMock";
 import { adminScreensStyles as styles } from "../../styles/admin/adminScreensStyle";
 
 export default function AdminInstitutionScreen({ navigation }) {
     const { t } = useLanguage();
     const [search, setSearch] = useState("");
+
+    // Odświeża dane po powrocie z tworzenia/edycji (dane z mocka).
+    useIsFocused();
 
     // TODO: podmienić na dane z API instytucji admina.
     const institution = adminInstitutionMock;
@@ -54,7 +59,7 @@ export default function AdminInstitutionScreen({ navigation }) {
                     <View style={styles.institutionInfo}>
                         <View style={styles.badges}>
                             <View style={styles.categoryBadge}>
-                                <Text style={styles.categoryText}>{institution.category}</Text>
+                                <Text style={styles.categoryText}>{getCategoryLabel(institution.category, t)}</Text>
                             </View>
 
                             <View style={styles.ratingBadge}>
@@ -72,8 +77,11 @@ export default function AdminInstitutionScreen({ navigation }) {
                 <View style={styles.sectionHeader}>
                     <Text style={styles.sectionTitle}>{t.adminServicesTitle}</Text>
 
-                    {/* TODO: ekran tworzenia usługi */}
-                    <TouchableOpacity style={styles.createButton} activeOpacity={0.85}>
+                    <TouchableOpacity
+                        style={styles.createButton}
+                        activeOpacity={0.85}
+                        onPress={() => navigation.navigate("AdminEditService", { mode: "create" })}
+                    >
                         <Ionicons name="add" size={18} color="#FFFFFF"/>
                         <Text style={styles.createButtonText}>{t.adminCreate}</Text>
                     </TouchableOpacity>

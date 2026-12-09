@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { ScrollView, Text, TouchableOpacity, View } from "react-native";
+import { useIsFocused } from "@react-navigation/native";
 import { Ionicons } from "@expo/vector-icons";
 
 import BottomNavigation from "../../components/BottomNavigation";
@@ -17,6 +18,9 @@ export default function AdminEmployeesScreen({ navigation }) {
     const { t } = useLanguage();
     const [search, setSearch] = useState("");
     const [filter, setFilter] = useState("all");
+
+    // Odświeża listę po powrocie z tworzenia/edycji pracownika (dane z mocka).
+    useIsFocused();
 
     // TODO: podmienić na pracowników z API.
     const employees = adminEmployeesMock;
@@ -54,8 +58,11 @@ export default function AdminEmployeesScreen({ navigation }) {
                     showsHorizontalScrollIndicator={false}
                     contentContainerStyle={styles.filtersList}
                 >
-                    {/* TODO: ekran tworzenia pracownika */}
-                    <TouchableOpacity style={styles.createButton} activeOpacity={0.85}>
+                    <TouchableOpacity
+                        style={styles.createButton}
+                        activeOpacity={0.85}
+                        onPress={() => navigation.navigate("AdminEditEmployee", { mode: "create" })}
+                    >
                         <Ionicons name="add" size={18} color="#FFFFFF"/>
                         <Text style={styles.createButtonText}>{t.adminCreate}</Text>
                     </TouchableOpacity>
