@@ -32,7 +32,8 @@ oraz dokumentację modułu.
 
 Oferty urgent i last-minute: [docs/queue-offers.md](docs/queue-offers.md).
 Weryfikacja i wydajność backendu: [docs/backend-performance.md](docs/backend-performance.md).
-Integracja ekranów mobilnych i obsługa iOS pozostają osobnymi zadaniami.
+Panele mobilne i konfigurację połączenia opisano w [docs/app-integration.md](docs/app-integration.md).
+Obsługa iOS pozostaje odłożona.
 Nieobecność i zamknięcie dnia: [docs/day-closure.md](docs/day-closure.md).
 
 Rezerwacje i godziny pracy: [docs/calendar-working-hours.md](docs/calendar-working-hours.md).
