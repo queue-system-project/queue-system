@@ -1,3 +1,4 @@
+// Wykres pokazuje rozpoczęcia wizyt, zgodnie z kontraktem analityki.
 import React from "react";
 import { ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -38,9 +39,10 @@ export default function EmployeeHomeScreen({ navigation }) {
     const live = panel.live;
 
     // Po zakończeniu zmiany (albo bez danych z API) statystyki "na żywo" nie są liczone.
-    const show = (value, format = v => v) => (shiftActive && value != null ? format(value) : "-");
+    const show = (value, format = v => v) => (value != null ? format(value) : "-");
 
     const formattedDate = new Date().toLocaleDateString(t.locale || "en-GB", {
+        timeZone: "Europe/Warsaw",
         day: "numeric",
         month: "short",
         year: "numeric",
@@ -140,9 +142,9 @@ export default function EmployeeHomeScreen({ navigation }) {
                 )}
 
                 {/* QUEUE LOAD */}
-                <Text style={[styles.homeSectionTitle, { marginTop: 10 }]}>{t.employeeQueueLoad}</Text>
+                <Text style={[styles.homeSectionTitle, { marginTop: 10 }]}>{t.visitsByHour}</Text>
                 {hourlyLoad.length > 0 ? (
-                    <QueueLoadChart data={hourlyLoad}/>
+                    <ScrollView horizontal><View style={{ width: 1152 }}><QueueLoadChart data={hourlyLoad}/></View></ScrollView>
                 ) : (
                     <View style={styles.emptyBox}>
                         <Text style={styles.emptyText}>{t.noQueueLoadToday}</Text>
@@ -153,7 +155,7 @@ export default function EmployeeHomeScreen({ navigation }) {
                 <Text style={styles.homeSectionTitle}>{t.liveStatistic}</Text>
 
                 <View style={[homeStyles.statsRow, { marginTop: 22 }]}>
-                    <StatCard label={t.statConfirmed} value={show(live?.confirmed)} color={GREEN}/>
+                    <StatCard label={t.statCompleted} value={show(live?.confirmed)} color={GREEN}/>
                     <StatCard label={t.statAvgTimeService} value={show(live?.avgServiceMinutes, v => `${v} ${t.min}`)}/>
                 </View>
                 <View style={[homeStyles.statsRow, homeStyles.statsRowSpaced]}>

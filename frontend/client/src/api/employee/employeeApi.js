@@ -2,11 +2,17 @@ import { authorizedRequest } from "../authorizedRequest";
 
 // Panel pracownika: profil, kolejka usług i akcje wizyty.
 
-// Rekord pracownika (institution_employees) dla zalogowanego użytkownika.
-// TODO(backend): brak GET /api/employees/me — szukamy po user_id na pełnej liście.
-export async function findEmployeeByUser(userId) {
-    const employees = await authorizedRequest("/api/employees?active_only=false");
-    return employees.find(item => item.user_id === userId) ?? null;
+// Aktywne przypisania pochodzą z chronionego kontekstu, bez skanowania wszystkich kont.
+export const getStaffContext = () => authorizedRequest("/api/employees/me");
+export const getEmployeeDashboard = id => authorizedRequest(`/api/employees/${id}/dashboard`);
+export const getEmployeeAnalytics = id => authorizedRequest(`/api/employees/${id}/analytics`);
+export async function getEmployeeAppointments(id, day) {
+    const rows = [];
+    for (let offset = 0; ; offset += 100) {
+        const page = await authorizedRequest(`/api/employees/${id}/appointments?day=${day}&limit=100&offset=${offset}`);
+        rows.push(...page);
+        if (page.length < 100) return rows;
+    }
 }
 
 export const getEmployee = employeeId =>

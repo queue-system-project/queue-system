@@ -1,3 +1,4 @@
+// Brak sesji czyści również dane paneli personelu, nie tylko zapisane tokeny.
 import React, { useEffect, useState } from "react";
 import { ActivityIndicator, Image, ScrollView, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -6,7 +7,7 @@ import { editProfileStyles as styles } from "../../styles/profile/editProfileSty
 import { useLanguage } from "../../context/LanguageContext";
 import { useMessage } from "../../context/MessageContext";
 
-import { clearAuthData, getUserId } from "../../api/auth/tokenStorage";
+import { getUserId } from "../../api/auth/tokenStorage";
 import { authorizedRequest } from "../../api/authorizedRequest";
 import { useAuth } from "../../context/AuthContext";
 import * as ImagePicker from "expo-image-picker";
@@ -14,7 +15,7 @@ import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import { getProfile, updateProfileImage } from "../../api/profile/profileApi";
 
 export default function EditProfileScreen({ navigation }) {
-    const { user, updateUser } = useAuth();
+    const { user, updateUser, signOut } = useAuth();
     const { t } = useLanguage();
     const { showMessage } = useMessage();
 
@@ -35,7 +36,7 @@ export default function EditProfileScreen({ navigation }) {
                 const userId = await getUserId();
 
                 if (!userId) {
-                    await clearAuthData();
+                    await signOut({ serverSessionRemoved: true });
 
                     navigation.reset({
                         index: 0,
@@ -90,7 +91,7 @@ export default function EditProfileScreen({ navigation }) {
             if (!userId) {
                 showMessage(t.sessionExpired, "error");
 
-                await clearAuthData();
+                await signOut({ serverSessionRemoved: true });
 
                 navigation.reset({
                     index: 0,

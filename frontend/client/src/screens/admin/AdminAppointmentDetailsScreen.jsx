@@ -1,3 +1,5 @@
+// Ekran odczytuje dane wybranej instytucji z API, zamiast modyfikować makiety.
+import { withAdminPanel } from "../../components/admin/withAdminPanel";
 import React from "react";
 import { ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -8,23 +10,18 @@ import EmployeeAvatar, { getEmployeeName } from "../../components/admin/Employee
 import RoomBadge from "../../components/admin/RoomBadge";
 
 import { useLanguage } from "../../context/LanguageContext";
-import { adminAppointmentsMock } from "../../constants/admin/adminAppointmentsMock";
-import { adminQueuesMock } from "../../constants/admin/adminQueuesMock";
-import { adminEmployeesMock } from "../../constants/admin/adminEmployeesMock";
 import { APPOINTMENT_STATUSES } from "../../constants/admin/appointmentStatuses";
 import { adminScreensStyles as styles } from "../../styles/admin/adminScreensStyle";
 
-export default function AdminAppointmentDetailsScreen({ navigation, route }) {
+function AdminAppointmentDetailsScreen({ panel, navigation, route }) {
     const { t } = useLanguage();
 
-    // TODO: podmienić na szczegóły wizyty z API.
-    const appointment = route?.params?.appointment ?? adminAppointmentsMock[0];
+    const appointment = panel.appointments.find(row => row.id === route?.params?.appointment?.id) ?? route?.params?.appointment ?? {};
     const { service, client } = appointment;
 
     const status = APPOINTMENT_STATUSES[appointment.status] ?? APPOINTMENT_STATUSES.waiting;
-    const queue = adminQueuesMock.find(item => item.id === appointment.queue_id);
-    const employee = queue?.employee ?? null;
-    const fullEmployee = employee && adminEmployeesMock.find(item => item.id === employee.id);
+    const employee = panel.employees.find(row => row.id === appointment.employee_id) ?? null;
+    const fullEmployee = employee && panel.employees.find(item => item.id === employee.id);
 
     const start = new Date(appointment.start);
     const date = start.toLocaleDateString(t.locale || "en-GB", {
@@ -133,3 +130,5 @@ export default function AdminAppointmentDetailsScreen({ navigation, route }) {
         </View>
     );
 }
+
+export default withAdminPanel(AdminAppointmentDetailsScreen);

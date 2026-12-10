@@ -1,3 +1,4 @@
+// Ręczna nieobecność dotyczy wyłącznie potwierdzonego zapisu.
 import React, { useState } from "react";
 import { ScrollView, Text, TouchableOpacity, View } from "react-native";
 
@@ -60,7 +61,7 @@ export default function EmployeeClientDetailsScreen({ navigation, route }) {
                         </TouchableOpacity>
                     )}
 
-                    {appointment.status === "waiting" && (
+                    {appointment.raw_status === "confirmed" && (
                         <TouchableOpacity
                             style={[styles.cancelAppointmentButton, busy && { opacity: 0.6 }]}
                             activeOpacity={0.7}

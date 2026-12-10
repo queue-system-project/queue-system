@@ -1,3 +1,4 @@
+// Brak limitu nie jest zerową pojemnością.
 import React from "react";
 import { Text, View } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
@@ -18,7 +19,7 @@ export default function ServiceStats({ spots, queue, delay }) {
         <View style={styles.serviceStats}>
             <View style={styles.chip}>
                 <Text style={styles.chipText}>
-                    {spots} {t.spotsRemaining}
+                    {spots ?? "—"} {t.spotsRemaining}
                 </Text>
             </View>
 

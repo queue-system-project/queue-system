@@ -1,3 +1,5 @@
+// Ekran odczytuje dane wybranej instytucji z API, zamiast modyfikować makiety.
+import { withAdminPanel } from "../../components/admin/withAdminPanel";
 import React, { useState } from "react";
 import { ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { useIsFocused } from "@react-navigation/native";
@@ -10,20 +12,18 @@ import EmployeeAvatar, { getEmployeeName } from "../../components/admin/Employee
 import RoomBadge from "../../components/admin/RoomBadge";
 
 import { useLanguage } from "../../context/LanguageContext";
-import { adminEmployeesMock } from "../../constants/admin/adminEmployeesMock";
 import { EMPLOYEE_STATUSES as STATUSES } from "../../constants/admin/employeeStatuses";
 import { adminScreensStyles as styles } from "../../styles/admin/adminScreensStyle";
 
-export default function AdminEmployeesScreen({ navigation }) {
+function AdminEmployeesScreen({ panel, navigation }) {
     const { t } = useLanguage();
     const [search, setSearch] = useState("");
     const [filter, setFilter] = useState("all");
 
-    // Odświeża listę po powrocie z tworzenia/edycji pracownika (dane z mocka).
+    // Odświeża listę po powrocie z tworzenia/edycji pracownika (odczyt API).
     useIsFocused();
 
-    // TODO: podmienić na pracowników z API.
-    const employees = adminEmployeesMock;
+    const employees = panel.employees;
 
     const query = search.trim().toLowerCase();
     const filteredEmployees = employees.filter(employee =>
@@ -141,3 +141,5 @@ export default function AdminEmployeesScreen({ navigation }) {
         </View>
     );
 }
+
+export default withAdminPanel(AdminEmployeesScreen);

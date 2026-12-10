@@ -54,6 +54,10 @@ async function refreshSession() {
             );
 
 
+    // Także błąd starego odświeżenia nie może wylogować nowego konta.
+    if (await getRefreshToken() !== refreshToken) {
+        throw new Error("Session changed while refreshing credentials");
+    }
     if (!response.ok) {
         await clearAuthData();
 
@@ -74,7 +78,8 @@ async function refreshSession() {
 }
 
 
-async function getFreshAccessToken() {
+// HTTP i WebSocket współdzielą jedno odświeżenie, także przy równoległych połączeniach.
+export async function getFreshAccessToken() {
     if (!refreshPromise) {
         refreshPromise =
             refreshSession()

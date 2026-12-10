@@ -1,3 +1,7 @@
+import * as adminApi from "../../api/admin/adminApi";
+import { useAdminMutation } from "../../hooks/useAdminMutation";
+// Ekran odczytuje dane wybranej instytucji z API, zamiast modyfikować makiety.
+import { withAdminPanel } from "../../components/admin/withAdminPanel";
 import React, { useState } from "react";
 import { ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -11,8 +15,7 @@ import {
     OFFSET_OPTIONS,
     RESPONSE_OPTIONS,
     TRIGGER_OPTIONS,
-    adminOffersMock,
-} from "../../constants/admin/adminOffersMock";
+} from "../../constants/admin/adminFormOptions";
 import { adminScreensStyles as styles } from "../../styles/admin/adminScreensStyle";
 
 const TITLE_KEYS = {
@@ -23,13 +26,16 @@ const TITLE_KEYS = {
 
 const formatOffset = (minutes, t) => (minutes === 0 ? t.offerNow : `+ ${minutes} ${t.min}`);
 
-export default function AdminOfferSettingsScreen({ navigation, route }) {
+function AdminOfferSettingsScreen({ panel, navigation, route }) {
     const { t } = useLanguage();
     const { showMessage } = useMessage();
+    const mutate = useAdminMutation();
 
     const offerKey = route?.params?.offerKey ?? "arrivalConfirmation";
-    // TODO: podmienić na ustawienia z API (GET /api/institutions/{id}/settings).
-    const settings = adminOffersMock[offerKey];
+    // Czas odpowiedzi jest wspólny; last-minute nie ma konfigurowalnego przesunięcia.
+    const settings = { trigger_minutes: panel.settings.confirmation_time_minutes,
+        response_minutes: panel.settings.client_response_minutes,
+        offsets: [5, 10, 15].filter(value => panel.settings[`urgent_offer_${value}_enabled`]) };
     const hasTrigger = offerKey === "arrivalConfirmation";
 
     const [triggerMinutes, setTriggerMinutes] = useState(settings.trigger_minutes ?? 20);
@@ -42,28 +48,23 @@ export default function AdminOfferSettingsScreen({ navigation, route }) {
     }));
 
     const offsetOptions = OFFSET_OPTIONS
-        .filter(value => !offsets.includes(value))
+        .filter(value => value > 0 && !offsets.includes(value))
         .map(value => ({ value, label: formatOffset(value, t) }));
 
     const responseOptions = RESPONSE_OPTIONS.map(value => ({ value, label: `${value}:00` }));
 
-    const handleSave = () => {
-        if (!hasTrigger && offsets.length === 0) {
-            showMessage(t.offerMissingOffset, "error");
-            return;
-        }
-
-        const updated = hasTrigger
-            ? { trigger_minutes: triggerMinutes, response_minutes: responseMinutes }
-            : { offsets, response_minutes: responseMinutes };
-
-        // TODO: zapisać przez API (PUT /api/institutions/{id}/settings). Do tego czasu
-        // aktualizujemy mock, żeby ustawienia zostały po ponownym wejściu na ekran.
-        adminOffersMock[offerKey] = updated;
-
+    const handleSave = () => mutate(async () => {
+        const updated = { ...panel.settings, client_response_minutes: responseMinutes };
+        if (hasTrigger) updated.confirmation_time_minutes = triggerMinutes;
+        if (offerKey === "spotAvailable") [5, 10, 15].forEach(value => {
+            updated[`urgent_offer_${value}_enabled`] = offsets.includes(value);
+        });
+        // Wysyłamy wyłącznie pola kontraktu, bez metadanych odpowiedzi GET.
+        const keys = ["confirmation_time_minutes", "client_response_minutes", "urgent_offer_5_enabled", "urgent_offer_10_enabled", "urgent_offer_15_enabled"];
+        await adminApi.saveSettings(panel.institution.id, Object.fromEntries(keys.map(key => [key, updated[key]])));
         showMessage(t.offerSaved, "success");
         navigation.goBack();
-    };
+    });
 
     return (
         <View style={styles.container}>
@@ -83,6 +84,8 @@ export default function AdminOfferSettingsScreen({ navigation, route }) {
                             onChange={setTriggerMinutes}
                         />
                     </View>
+                ) : offerKey === "lastChance" ? (
+                    <Text style={styles.fieldLabel}>Oferta last-minute dotyczy najbliższego wolnego miejsca. Czas odpowiedzi jest wspólny dla wszystkich potwierdzeń.</Text>
                 ) : (
                     <>
                         <View style={styles.inlineFieldRow}>
@@ -119,7 +122,7 @@ export default function AdminOfferSettingsScreen({ navigation, route }) {
                 )}
 
                 <View style={styles.inlineFieldRow}>
-                    <Text style={styles.inlineFieldLabel}>{t.offerResponseTime}</Text>
+                    <Text style={styles.inlineFieldLabel}>{t.offerResponseTime} (wspólny)</Text>
                     <AdminSelect
                         compact
                         value={responseMinutes}
@@ -137,3 +140,5 @@ export default function AdminOfferSettingsScreen({ navigation, route }) {
         </View>
     );
 }
+
+export default withAdminPanel(AdminOfferSettingsScreen);

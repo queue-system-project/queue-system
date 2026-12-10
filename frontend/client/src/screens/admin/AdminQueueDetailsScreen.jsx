@@ -1,3 +1,5 @@
+// Ekran odczytuje dane wybranej instytucji z API, zamiast modyfikować makiety.
+import { withAdminPanel } from "../../components/admin/withAdminPanel";
 import React, { useEffect, useState } from "react";
 import { ScrollView, Text, TouchableOpacity, View } from "react-native";
 
@@ -11,7 +13,6 @@ import { getQueueLengthHistory } from "../../api/employee/employeeApi";
 import { toHourlyPoints } from "../../utils/admin/queueLengthHistory";
 
 import { useLanguage } from "../../context/LanguageContext";
-import { adminQueuesMock } from "../../constants/admin/adminQueuesMock";
 import { adminScreensStyles as styles } from "../../styles/admin/adminScreensStyle";
 
 function LiveCard({ label, value, light }) {
@@ -23,28 +24,30 @@ function LiveCard({ label, value, light }) {
     );
 }
 
-export default function AdminQueueDetailsScreen({ navigation, route }) {
+function AdminQueueDetailsScreen({ panel, navigation, route }) {
     const { t } = useLanguage();
 
-    const queue = route?.params?.queue ?? adminQueuesMock[0];
+    const queue = panel.queues.find(row => row.id === route?.params?.queue?.id) ?? route?.params?.queue ?? {};
     const { service, employee, stats } = queue;
 
-    // Prawdziwe dane, gdy kolejka pochodzi z API; dla danych przykładowych lengthHistory z mocka.
-    const [lengthHistory, setLengthHistory] = useState(queue.lengthHistory ?? []);
+    // Historia długości kolejki z dzisiejszego dnia instytucji (GET /queue-length-history).
+    const [lengthHistory, setLengthHistory] = useState([]);
+    const institutionId = panel.institution?.id;
+    const serviceId = service?.id;
 
     useEffect(() => {
-        if (!service.id || !service.institution_id) return undefined;
+        if (!institutionId || !serviceId) return undefined;
 
         let active = true;
 
-        getQueueLengthHistory(service.institution_id, service.id)
+        getQueueLengthHistory(institutionId, serviceId)
             .then(points => active && setLengthHistory(points))
             .catch(() => active && setLengthHistory([]));
 
         return () => {
             active = false;
         };
-    }, [service.id, service.institution_id]);
+    }, [institutionId, serviceId]);
 
     const hourlyLength = toHourlyPoints(lengthHistory);
 
@@ -112,3 +115,5 @@ export default function AdminQueueDetailsScreen({ navigation, route }) {
         </View>
     );
 }
+
+export default withAdminPanel(AdminQueueDetailsScreen);

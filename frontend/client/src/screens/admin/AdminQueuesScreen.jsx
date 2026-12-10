@@ -1,3 +1,5 @@
+// Ekran odczytuje dane wybranej instytucji z API, zamiast modyfikować makiety.
+import { withAdminPanel } from "../../components/admin/withAdminPanel";
 import React, { useState } from "react";
 import { ScrollView, Text, TouchableOpacity, View } from "react-native";
 
@@ -9,15 +11,13 @@ import EmployeeAvatar, { getEmployeeName } from "../../components/admin/Employee
 import RoomBadge from "../../components/admin/RoomBadge";
 
 import { useLanguage } from "../../context/LanguageContext";
-import { adminQueuesMock } from "../../constants/admin/adminQueuesMock";
 import { adminScreensStyles as styles } from "../../styles/admin/adminScreensStyle";
 
-export default function AdminQueuesScreen({ navigation }) {
+function AdminQueuesScreen({ panel, navigation }) {
     const { t } = useLanguage();
     const [search, setSearch] = useState("");
 
-    // TODO: podmienić na aktywne kolejki z API.
-    const queues = adminQueuesMock;
+    const queues = panel.queues;
 
     const query = search.trim().toLowerCase();
     const filteredQueues = queues.filter(item =>
@@ -92,3 +92,5 @@ export default function AdminQueuesScreen({ navigation }) {
         </View>
     );
 }
+
+export default withAdminPanel(AdminQueuesScreen);

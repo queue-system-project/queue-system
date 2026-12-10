@@ -1,3 +1,7 @@
+import * as adminApi from "../../api/admin/adminApi";
+import { useAdminMutation } from "../../hooks/useAdminMutation";
+// Ekran odczytuje dane wybranej instytucji z API, zamiast modyfikować makiety.
+import { withAdminPanel } from "../../components/admin/withAdminPanel";
 import React, { useState } from "react";
 import { useIsFocused } from "@react-navigation/native";
 import { ScrollView, Text, TouchableOpacity, View } from "react-native";
@@ -10,34 +14,32 @@ import EmployeeAvatar, { getEmployeeName } from "../../components/admin/Employee
 
 import { useLanguage } from "../../context/LanguageContext";
 import { useMessage } from "../../context/MessageContext";
-import { adminServicesMock } from "../../constants/admin/adminInstitutionMock";
-import { adminEmployeesMock } from "../../constants/admin/adminEmployeesMock";
 import { adminScreensStyles as styles } from "../../styles/admin/adminScreensStyle";
 
-export default function AdminServiceDetailsScreen({ navigation, route }) {
+function AdminServiceDetailsScreen({ panel, navigation, route }) {
     const { t } = useLanguage();
     const { showMessage } = useMessage();
+    const mutate = useAdminMutation();
 
-    // TODO: podmienić na dane usługi i przypisanych pracowników z API.
-    const service = route?.params?.service ?? adminServicesMock[0];
+    const service = panel.services.find(row => row.id === route?.params?.service?.id) ?? route?.params?.service ?? {};
 
-    const [assignedIds, setAssignedIds] = useState(() =>
-        adminEmployeesMock
+    // Odczyt przypisań jest aktualizowany także po częściowo odrzuconym zapisie.
+    const assignedIds =
+        panel.employees
             .filter(employee => (employee.service_ids ?? []).includes(service.id))
-            .map(employee => employee.id)
-    );
+            .map(employee => employee.id);
     const [selectedIds, setSelectedIds] = useState(assignedIds);
     const [pickerOpen, setPickerOpen] = useState(false);
     const [search, setSearch] = useState("");
     const [deleteVisible, setDeleteVisible] = useState(false);
 
-    // Odświeża listę po powrocie (np. po usunięciu pracownika z mocka).
+    // Lista odświeża się po powrocie z edycji pracownika.
     useIsFocused();
 
-    const employees = adminEmployeesMock.filter(employee => assignedIds.includes(employee.id));
+    const employees = panel.employees.filter(employee => assignedIds.includes(employee.id));
 
     const query = search.trim().toLowerCase();
-    const pickerEmployees = adminEmployeesMock.filter(employee =>
+    const pickerEmployees = panel.employees.filter(employee =>
         getEmployeeName(employee).toLowerCase().includes(query)
     );
 
@@ -51,38 +53,25 @@ export default function AdminServiceDetailsScreen({ navigation, route }) {
         );
     };
 
-    const handleDelete = () => {
-        // TODO: usunąć usługę przez API (DELETE /api/services/{id}). Do tego czasu
-        // usuwamy ją z mocka i z usług pracowników.
-        const index = adminServicesMock.findIndex(item => item.id === service.id);
-        if (index !== -1) adminServicesMock.splice(index, 1);
-
-        adminEmployeesMock.forEach(employee => {
-            employee.service_ids = (employee.service_ids ?? []).filter(id => id !== service.id);
-        });
-
+    const handleDelete = () => mutate(async () => {
+        await adminApi.deleteService(service.id);
         setDeleteVisible(false);
         showMessage(t.serviceDeleted, "success");
         navigation.goBack();
-    };
+    });
 
-    const handleSave = () => {
-        // TODO: zapisać przypisanie pracowników do usługi przez API. Do tego czasu
-        // aktualizujemy mock, żeby zmiana była widoczna w profilu pracownika.
-        adminEmployeesMock.forEach(employee => {
+    const handleSave = () => mutate(async () => {
+        // Zapis każdego przypisania jest niezależny; po błędzie ponownie odczytujemy stan serwera.
+        for (const employee of panel.employees) {
             const ids = employee.service_ids ?? [];
-            const has = ids.includes(service.id);
             const should = selectedIds.includes(employee.id);
-
-            if (should && !has) employee.service_ids = [...ids, service.id];
-            if (!should && has) employee.service_ids = ids.filter(id => id !== service.id);
-        });
-
-        setAssignedIds(selectedIds);
+            if (should !== ids.includes(service.id)) await adminApi.saveEmployeeServices(employee.id,
+                should ? [...ids, service.id] : ids.filter(id => id !== service.id));
+        }
         setPickerOpen(false);
         setSearch("");
         showMessage(t.serviceEmployeesSaved, "success");
-    };
+    });
 
     return (
         <View style={styles.container}>
@@ -144,7 +133,7 @@ export default function AdminServiceDetailsScreen({ navigation, route }) {
                 <TouchableOpacity
                     style={[styles.field, { marginTop: 12 }]}
                     activeOpacity={0.8}
-                    onPress={() => setPickerOpen(!pickerOpen)}
+                    onPress={() => { setSelectedIds(assignedIds); setPickerOpen(!pickerOpen); }}
                 >
                     <Text style={[styles.fieldText, styles.fieldPlaceholder]}>{t.chooseEmployee}</Text>
                     <Ionicons name={pickerOpen ? "chevron-up" : "chevron-down"} size={20} color="#111111"/>
@@ -225,3 +214,5 @@ export default function AdminServiceDetailsScreen({ navigation, route }) {
         </View>
     );
 }
+
+export default withAdminPanel(AdminServiceDetailsScreen);

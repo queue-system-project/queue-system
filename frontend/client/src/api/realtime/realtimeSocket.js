@@ -1,5 +1,6 @@
 import { API_URL } from "../auth/authApi";
 import { getAccessToken } from "../auth/tokenStorage";
+import { getFreshAccessToken } from "../authorizedRequest";
 
 const WS_URL = API_URL.replace(/^http/, "ws");
 const RECONNECT_MS = 3000;
@@ -11,11 +12,14 @@ export function openRealtimeSocket(path, onMessage) {
     let socket = null;
     let closed = false;
     let retryTimer = null;
+    let refreshedAfterDenial = false;
 
     const connect = async () => {
         if (closed) return;
 
-        const token = await getAccessToken();
+        let token;
+        try { token = await getAccessToken(); }
+        catch { return; }
         if (closed || !token) return;
 
         socket = new WebSocket(`${WS_URL}${path}`);
@@ -25,14 +29,25 @@ export function openRealtimeSocket(path, onMessage) {
         };
 
         socket.onmessage = event => {
+            if (closed) return;
             try {
-                onMessage(JSON.parse(event.data));
+                const message = JSON.parse(event.data);
+                // Poprawny snapshot kończy próbę odnowienia; kolejny token może wygasnąć później.
+                if (["queue_snapshot", "user_snapshot"].includes(message?.type)) refreshedAfterDenial = false;
+                onMessage(message);
             } catch {
                 // Niepoprawna ramka nie może zatrzymać połączenia.
             }
         };
 
-        socket.onclose = () => {
+        // Po odmowie próbujemy raz odnowić sesję; brak dostępu nie tworzy pętli żądań.
+        socket.onclose = async event => {
+            if (closed) return;
+            if (event.code === 1008 || event.code === 4001 || event.code === 4401) {
+                if (refreshedAfterDenial) return;
+                refreshedAfterDenial = true;
+                try { await getFreshAccessToken(); } catch { return; }
+            }
             if (!closed) retryTimer = setTimeout(connect, RECONNECT_MS);
         };
     };

@@ -1,3 +1,5 @@
+// Ekran odczytuje dane wybranej instytucji z API, zamiast modyfikować makiety.
+import { withAdminPanel } from "../../components/admin/withAdminPanel";
 import React from "react";
 import { Image, ScrollView, Text, View } from "react-native";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
@@ -7,15 +9,13 @@ import InstitutionMap from "../../components/InstitutionMap/InstitutionMap";
 
 import { useLanguage } from "../../context/LanguageContext";
 import { getCategoryLabel } from "../../constants/admin/adminFormOptions";
-import { adminInstitutionMock } from "../../constants/admin/adminInstitutionMock";
 import { buildWorkingHours } from "../../utils/workingHours";
 import { institutionDetailsStyles as styles } from "../../styles/institution/institutionDetailsStyle";
 
-export default function AdminInstitutionDetailsScreen({ navigation, route }) {
+function AdminInstitutionDetailsScreen({ panel, navigation, route }) {
     const { t } = useLanguage();
 
-    // TODO: podmienić na dane instytucji z API.
-    const institution = route?.params?.institution ?? adminInstitutionMock;
+    const institution = panel.institution;
     const workingHours = buildWorkingHours(institution.working_hours ?? []);
 
     return (
@@ -126,3 +126,5 @@ export default function AdminInstitutionDetailsScreen({ navigation, route }) {
         </View>
     );
 }
+
+export default withAdminPanel(AdminInstitutionDetailsScreen);

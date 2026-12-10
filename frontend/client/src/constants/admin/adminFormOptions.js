@@ -33,3 +33,8 @@ export const MAX_QUEUE_OPTIONS = Array.from({ length: 100 }, (_, index) => index
 export const DURATION_OPTIONS = Array.from({ length: 36 }, (_, index) => (index + 1) * 5);
 
 export const isValidEmail = value => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+
+// Opcje formularza są oddzielone od przykładowych ustawień; wartości odczytuje API.
+export const OFFSET_OPTIONS = [5, 10, 15];
+export const TRIGGER_OPTIONS = [5, 10, 15, 20, 25, 30, 45, 60];
+export const RESPONSE_OPTIONS = [1, 2, 3, 4, 5, 10, 15, 30, 60];

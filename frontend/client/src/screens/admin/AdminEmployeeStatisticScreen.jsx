@@ -1,3 +1,4 @@
+// Statystyki okresowe pochodzą z rzeczywistych wizyt; brak danych nie oznacza zera.
 import React, { useState } from "react";
 import { ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -7,12 +8,9 @@ import EmployeeAvatar, { getEmployeeName } from "../../components/admin/Employee
 
 import { useLanguage } from "../../context/LanguageContext";
 import { useAuth } from "../../context/AuthContext";
-import { isShiftActive } from "../../utils/employee/shift";
-import { adminEmployeesMock } from "../../constants/admin/adminEmployeesMock";
-import {
-    adminEmployeeLiveStatsMock,
-    getEmployeeDailyStats,
-} from "../../constants/admin/adminEmployeeStatsMock";
+import { toDateKey } from "../../utils/employee/shift";
+import { useIsFocused } from "@react-navigation/native";
+import { useEmployeeDailyStats, calendarKey } from "../../hooks/useEmployeeDailyStats";
 import {
     addDays,
     aggregateStats,
@@ -26,7 +24,7 @@ const GREEN = "#3BDB3D";
 const PURPLE = "#5657C4";
 
 const DAY_BARS = [
-    { key: "confirmed", label: "statConfirmed", color: "#C8F0C8" },
+    { key: "confirmed", label: "statCompleted", color: "#C8F0C8" },
     { key: "avgServiceMinutes", label: "statAvgTimeService", color: "#FFF0A6" },
     { key: "workMinutes", label: "statWorkTime", color: "#8DB8EE" },
     { key: "idleMinutes", label: "statIdleTime", color: "#A9ACEF" },
@@ -48,8 +46,8 @@ function StatGrid({ stats, idleLabel, t }) {
     return (
         <>
             <View style={styles.statsRow}>
-                <StatCard label={t.statConfirmed} value={show(s => s.confirmed)} color={GREEN}/>
-                <StatCard label={t.statAvgTimeService} value={show(s => `${s.avgServiceMinutes} ${t.min}`)}/>
+                <StatCard label={t.statCompleted} value={show(s => s.confirmed)} color={GREEN}/>
+                <StatCard label={t.statAvgTimeService} value={show(s => s.avgServiceMinutes == null ? "—" : `${s.avgServiceMinutes} ${t.min}`)}/>
             </View>
             <View style={[styles.statsRow, styles.statsRowSpaced]}>
                 <StatCard label={t.statWorkTime} value={show(s => formatDuration(s.workMinutes))}/>
@@ -107,19 +105,21 @@ export default function AdminEmployeeStatisticScreen({ navigation, route }) {
     const isOwn = user?.role === "employee";
     const [showAllDays, setShowAllDays] = useState(false);
 
-    // TODO: podmienić na statystyki z API.
-    const employee = route?.params?.employee ?? adminEmployeesMock[0];
-    const liveStats = adminEmployeeLiveStatsMock[employee.id] ?? adminEmployeeLiveStatsMock.default;
-
-    // Po zakończeniu zmiany pracownika statystyki "na żywo" nie są liczone.
-    const live = isOwn && !isShiftActive(employee) ? null : liveStats;
-
-    const today = new Date();
+    const employee = route?.params?.employee ?? {};
+    const focused = useIsFocused();
+    // Wybór dnia opiera się na dacie instytucji, nie na strefie telefonu.
+    const today = new Date(`${toDateKey()}T12:00:00`);
     const currentWeek = startOfWeek(today);
     const currentMonth = new Date(today.getFullYear(), today.getMonth(), 1);
 
     const [weekStart, setWeekStart] = useState(currentWeek);
     const [monthStart, setMonthStart] = useState(currentMonth);
+    const nextMonth = new Date(monthStart.getFullYear(), monthStart.getMonth() + 1, 1);
+    const period = useEmployeeDailyStats(employee.id,
+        [...daysBetween(weekStart, addDays(weekStart, 7)), ...daysBetween(monthStart, nextMonth), today], focused);
+    const getEmployeeDailyStats = (_, day) => period.data[calendarKey(day)] ?? null;
+    const live = getEmployeeDailyStats(employee, today);
+
 
     // WEEK
     const weekDays = daysBetween(weekStart, addDays(weekStart, 7));
@@ -131,12 +131,11 @@ export default function AdminEmployeeStatisticScreen({ navigation, route }) {
 
     // Szczegóły dnia: dzisiaj w bieżącym tygodniu, w pozostałych poniedziałek.
     const dayIndex = weekStart.getTime() === currentWeek.getTime() ? (today.getDay() + 6) % 7 : 0;
-    const EMPTY_STATS = { confirmed: 0, avgServiceMinutes: 0, workMinutes: 0, idleMinutes: 0 };
 
     // Rozwinięta lista pokazuje wszystkie dni tygodnia, które już minęły.
     const visibleDays = showAllDays
         ? weekDays.map((day, index) => ({ day, stats: weekDaily[index] })).filter(item => item.stats)
-        : [{ day: weekDays[dayIndex], stats: weekDaily[dayIndex] ?? EMPTY_STATS }];
+        : [{ day: weekDays[dayIndex], stats: weekDaily[dayIndex] }];
 
     // TODAY
     const todayStats = aggregateStats([getEmployeeDailyStats(employee, today)]);
@@ -144,10 +143,9 @@ export default function AdminEmployeeStatisticScreen({ navigation, route }) {
     // Słupki skalowane do najwyższej wartości danej metryki w tygodniu.
     const weekMax = key => Math.max(...weekDaily.map(day => day?.[key] ?? 0), 1);
     const formatBarValue = (key, value) =>
-        key === "confirmed" ? value : key === "avgServiceMinutes" ? `${value} ${t.min}` : formatDuration(value);
+        value == null ? "—" : key === "confirmed" ? value : key === "avgServiceMinutes" ? `${value} ${t.min}` : formatDuration(value);
 
     // MONTH
-    const nextMonth = new Date(monthStart.getFullYear(), monthStart.getMonth() + 1, 1);
     const month = aggregateStats(
         daysBetween(monthStart, nextMonth).map(day => getEmployeeDailyStats(employee, day))
     );
@@ -160,6 +158,8 @@ export default function AdminEmployeeStatisticScreen({ navigation, route }) {
                 contentContainerStyle={[styles.content, { paddingBottom: 60 }]}
                 showsVerticalScrollIndicator={false}
             >
+                {period.loading && <Text style={styles.fieldLabel}>Pobieranie statystyk…</Text>}
+                {period.error && <Text style={styles.fieldLabel}>{period.error}</Text>}
                 {/* EMPLOYEE */}
                 {!isOwn && (
                     <View style={[styles.employeeCard, { marginTop: 24 }]}>
@@ -185,7 +185,7 @@ export default function AdminEmployeeStatisticScreen({ navigation, route }) {
                             </View>
                         </View>
                         <StatGrid
-                            stats={{ ...todayStats, idleMinutes: todayStats.avgIdleMinutes }}
+                            stats={todayStats ? { ...todayStats, idleMinutes: todayStats.avgIdleMinutes } : null}
                             idleLabel={t.statAvgIdleTime}
                             t={t}
                         />
@@ -199,9 +199,9 @@ export default function AdminEmployeeStatisticScreen({ navigation, route }) {
                     onPrev={() => setWeekStart(addDays(weekStart, -7))}
                     onNext={() => setWeekStart(addDays(weekStart, 7))}
                     nextDisabled={weekStart >= currentWeek}
-                    showExport={!isOwn}
+                    showExport={false}
                 />
-                <StatGrid stats={{ ...week, idleMinutes: week.avgIdleMinutes }} idleLabel={t.statAvgIdleTime} t={t}/>
+                <StatGrid stats={week ? { ...week, idleMinutes: week.avgIdleMinutes } : null} idleLabel={t.statAvgIdleTime} t={t}/>
 
                 {visibleDays.map(({ day, stats }) => (
                     <View key={day.toISOString()}>
@@ -215,8 +215,8 @@ export default function AdminEmployeeStatisticScreen({ navigation, route }) {
                         </Text>
 
                         {DAY_BARS.map(bar => {
-                            const value = stats[bar.key];
-                            const percent = (value / weekMax(bar.key)) * 75;
+                            const value = stats?.[bar.key];
+                            const percent = ((value ?? 0) / weekMax(bar.key)) * 75;
 
                             return (
                                 <View key={bar.key}>
@@ -250,9 +250,9 @@ export default function AdminEmployeeStatisticScreen({ navigation, route }) {
                     onPrev={() => setMonthStart(new Date(monthStart.getFullYear(), monthStart.getMonth() - 1, 1))}
                     onNext={() => setMonthStart(nextMonth)}
                     nextDisabled={monthStart >= currentMonth}
-                    showExport={!isOwn}
+                    showExport={false}
                 />
-                <StatGrid stats={{ ...month, idleMinutes: month.avgIdleMinutes }} idleLabel={t.statAvgIdleTime} t={t}/>
+                <StatGrid stats={month ? { ...month, idleMinutes: month.avgIdleMinutes } : null} idleLabel={t.statAvgIdleTime} t={t}/>
             </ScrollView>
         </View>
     );

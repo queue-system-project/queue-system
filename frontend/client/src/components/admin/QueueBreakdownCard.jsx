@@ -7,6 +7,9 @@ import { adminScreensStyles as styles } from "../../styles/admin/adminScreensSty
 const BREAKDOWN = [
     { key: "inService", label: "inService", color: "#B8F0BE" },
     { key: "waiting", label: "waitingLabel", color: "#FFF0A6" },
+    // Potwierdzenie i automatyczne pominięcie nie są ręcznie oznaczoną nieobecnością.
+    { key: "confirmed", label: "statusConfirmed", color: "#D5F5D8" },
+    { key: "skipped", label: "statusSkipped", color: "#EEEEEE" },
     { key: "missed", label: "missedLabel", color: "#FFFFFF" },
     { key: "cancelled", label: "cancelledLabel", color: "#FADBDB" },
 ];

@@ -1,355 +1,145 @@
-// Stan panelu pracownika z API: profil, dzisiejsza kolejka jego usług, statystyki dnia.
-// Wspólny dla ekranów Home / Kolejka / Wizyta / Szczegóły klienta; odświeżany przez
-// WebSocket /ws/queue/{service_id} oraz po każdej akcji wizyty.
-
+// Panel korzysta z kontraktów personelu; identyfikatory wizyt pochodzą z serwera.
 import { useEffect, useSyncExternalStore } from "react";
-import AsyncStorage from "@react-native-async-storage/async-storage";
-
-import {
-    cancelVisit,
-    endVisit,
-    findEmployeeByUser,
-    getClient,
-    getEmployee,
-    getEmployeeDetails,
-    getEmployeeServices,
-    getEmployeeStatistics,
-    getEmployeeWorkingHours,
-    getInstitutionHolidays,
-    getQueueHistory,
-    getServiceQueue,
-    markMissed,
-    startVisit,
-} from "../api/employee/employeeApi";
+import { getStaffContext, getEmployee, getEmployeeServices, getEmployeeWorkingHours,
+    getInstitutionHolidays, getServiceQueue, getEmployeeAppointments, getEmployeeDashboard,
+    getEmployeeAnalytics, getClient, startVisit, endVisit, cancelVisit, markMissed } from "../api/employee/employeeApi";
 import { openRealtimeSocket } from "../api/realtime/realtimeSocket";
-import { shortTime, toDateKey } from "../utils/employee/shift";
+import { toDateKey } from "../utils/employee/shift";
 
-// Identyfikatory trwających wizyt (queue_entry_id -> visit_id). Backend zwraca visit_id
-// tylko w odpowiedzi /api/visit/start, a /end i /cancel go wymagają.
-// TODO(backend): zwracać visit_id we wpisie kolejki "in_service".
-const VISITS_KEY = "employee_active_visits";
-
-// Statusy backendu -> statusy wyświetlane w aplikacji (APPOINTMENT_STATUSES).
-const STATUS_MAP = {
-    waiting: "waiting",
-    confirmed: "waiting",
-    in_service: "in_service",
-    done: "completed",
-    cancelled: "cancelled",
-    missed: "missed",
-    skipped: "missed",
-};
-const ACTIVE = ["waiting", "confirmed", "in_service"];
-
-// Daty z backendu bez strefy są w UTC.
-const parseUtc = value => {
-    if (!value) return null;
-    const text = String(value);
-    return new Date(/[zZ]|[+-]\d\d:\d\d$/.test(text) ? text : `${text}Z`);
-};
-
-const EMPTY_STATS = { queueLoad: 0, delayMinutes: 0, inService: 0, waiting: 0, missed: 0, cancelled: 0 };
-
-let state = {
-    status: "idle", // idle | loading | ready | error | not_employee
-    error: null,
-    userId: null,
-    employee: null,
-    entries: [],
-    current: null,
-    stats: EMPTY_STATS,
-    live: null,
-    hourlyLoad: [],
-};
-
-const listeners = new Set();
-const setState = patch => {
-    state = { ...state, ...patch };
-    listeners.forEach(listener => listener());
-};
-
+const empty = () => ({ status: "idle", error: null, userId: null, employee: null,
+    memberships: [], entries: [], current: null, stats: {}, live: null, hourlyLoad: [] });
+let state = empty();
+let generation = 0;
+let refreshVersion = 0;
 let services = {};
-let visits = {};
-const clients = {};
-let rawEntries = [];
 let closeSockets = [];
-let refreshTimer = null;
+let timer = null;
+let loading = null;
+const listeners = new Set();
+const publish = patch => { state = { ...state, ...patch }; listeners.forEach(fn => fn()); };
+const subscribe = fn => { listeners.add(fn); return () => listeners.delete(fn); };
+const snapshot = () => state;
+const active = ["waiting", "confirmed", "in_service"];
 
-const saveVisits = () => AsyncStorage.setItem(VISITS_KEY, JSON.stringify(visits)).catch(() => {});
-
-async function loadVisits() {
-    try {
-        visits = JSON.parse((await AsyncStorage.getItem(VISITS_KEY)) || "{}") ?? {};
-    } catch {
-        visits = {};
-    }
-}
-
-const toEntry = raw => {
-    const service = services[raw.service_id] ?? {};
-    const visit = visits[raw.id];
-    const start = parseUtc(raw.scheduled_at ?? raw.estimated_start_at);
-
-    return {
-        id: raw.id,
-        raw_status: raw.status,
-        status: STATUS_MAP[raw.status] ?? raw.status,
-        position: raw.queue_position ?? null,
-        service: { id: raw.service_id, name: service.name ?? "", standard_duration: service.standard_duration ?? 0 },
-        client: clients[raw.client_id] ?? { id: raw.client_id },
-        client_id: raw.client_id,
-        // client_note przychodzi tylko z historii dnia (TODO(backend): dodać do /api/queue/service).
-        note: raw.client_note ?? null,
-        start: start ? start.toISOString() : null,
-        delay: raw.delay_time ?? 0,
-        visit_id: visit?.visit_id ?? null,
-        started_at: visit?.started_at ?? null,
-    };
-};
-
-// Obciążenie kolejki w kolejnych godzinach zmiany (liczba wpisów zaplanowanych na daną godzinę).
-// TODO(backend): brak endpointu z historycznym obciążeniem kolejki — liczone z dzisiejszych wpisów.
-function buildHourlyLoad(entries, employee, now = new Date()) {
-    const weekday = (now.getDay() + 6) % 7;
-    const hours = (employee?.working_hours ?? []).filter(item => item.day_of_week === weekday);
-    if (hours.length === 0) return [];
-
-    const from = Math.min(...hours.map(item => Number(shortTime(item.start_time).slice(0, 2))));
-    const to = Math.max(...hours.map(item => Math.ceil(Number(shortTime(item.end_time).replace(":", ".")))));
-
-    const counts = {};
-    entries.forEach(entry => {
-        if (!entry.start) return;
-        const hour = new Date(entry.start).getHours();
-        counts[hour] = (counts[hour] ?? 0) + 1;
-    });
-
-    const result = [];
-    for (let hour = from; hour < to; hour++) {
-        result.push({ hour: `${hour}:00`, value: hour <= now.getHours() ? counts[hour] ?? 0 : null });
-    }
-    return result;
-}
-
-const buildStats = entries => {
-    const count = status => entries.filter(item => item.status === status).length;
-    const active = entries.filter(item => ACTIVE.includes(item.raw_status));
-
-    return {
-        queueLoad: active.length,
-        delayMinutes: Math.max(0, ...active.map(item => item.delay ?? 0)),
-        totalToday: entries.length,
-        maxDelayMinutes: Math.max(0, ...entries.map(item => item.delay ?? 0)),
-        inService: count("in_service"),
-        waiting: count("waiting"),
-        missed: count("missed"),
-        cancelled: count("cancelled"),
-    };
-};
-
-const publishEntries = () => {
-    const entries = rawEntries
-        .map(toEntry)
-        .sort((a, b) => (a.position ?? 1e9) - (b.position ?? 1e9) || String(a.start).localeCompare(String(b.start)));
-
-    setState({
-        entries,
-        current: entries.find(item => item.raw_status === "in_service") ?? null,
-        stats: buildStats(entries),
-        hourlyLoad: buildHourlyLoad(entries, state.employee),
-    });
-};
-
-// Dane klienta są dostępne dla pracownika tylko podczas obsługi.
-async function loadCurrentClient() {
-    const current = rawEntries.find(item => item.status === "in_service");
-    if (!current || clients[current.client_id]?.loaded) return;
-
-    try {
-        const client = await getClient(current.client_id);
-        clients[current.client_id] = { ...client, loaded: true };
-        publishEntries();
-    } catch {
-        // Brak uprawnień / błąd sieci — zostaje numer w kolejce.
-    }
-}
-
-async function loadLiveStats() {
-    try {
-        const stats = await getEmployeeStatistics(state.employee.id);
-        setState({
-            live: {
-                confirmed: stats.done_visits ?? 0,
-                avgServiceMinutes: Math.round(stats.average_visit_minutes ?? 0),
-                workMinutes: stats.completed_duration_minutes ?? 0,
-                // TODO(backend): statystyka nie zwraca czasu bezczynności.
-                idleMinutes: null,
-            },
-        });
-    } catch {
-        setState({ live: null });
-    }
-}
-
-// Dzisiejsza kolejka: aktywne wpisy usług pracownika + zakończone z historii dnia.
 export async function refreshEmployeeQueue() {
     const employee = state.employee;
     if (!employee) return;
-
-    const serviceIds = Object.keys(services);
-    const [active, history] = await Promise.all([
-        Promise.all(serviceIds.map(id => getServiceQueue(id).catch(() => []))).then(lists => lists.flat()),
-        getQueueHistory(employee.institution_id, toDateKey()).catch(() => []),
+    const token = generation;
+    const version = ++refreshVersion;
+    const [queues, history, dashboard, analytics] = await Promise.all([
+        Promise.all(Object.keys(services).map(getServiceQueue)),
+        getEmployeeAppointments(employee.id, toDateKey()),
+        getEmployeeDashboard(employee.id), getEmployeeAnalytics(employee.id),
     ]);
-
-    const today = toDateKey();
-    const byId = {};
-    history
-        .filter(item => serviceIds.includes(item.service_id))
-        .forEach(item => { byId[item.id] = item; });
-    active
-        .filter(item => !item.queue_date || item.queue_date === today)
-        // Wpis przypisany innemu pracownikowi nie trafia do tej kolejki.
-        .filter(item => !item.employee_id || item.employee_id === employee.id)
-        // Kolejka usługi nie zwraca części pól (np. client_note) — puste wartości nie nadpisują historii.
-        .forEach(item => {
-            const filled = Object.fromEntries(Object.entries(item).filter(([, value]) => value != null));
-            byId[item.id] = { ...byId[item.id], ...filled };
-        });
-
-    rawEntries = Object.values(byId);
-
-    // Wizyty już zakończone nie potrzebują zapisanego visit_id.
-    const activeIds = new Set(rawEntries.filter(item => item.status === "in_service").map(item => item.id));
-    if (Object.keys(visits).some(id => !activeIds.has(id))) {
-        visits = Object.fromEntries(Object.entries(visits).filter(([id]) => activeIds.has(id)));
-        saveVisits();
-    }
-
-    publishEntries();
-    loadCurrentClient();
-    loadLiveStats();
-}
-
-const scheduleRefresh = () => {
-    clearTimeout(refreshTimer);
-    refreshTimer = setTimeout(() => refreshEmployeeQueue().catch(() => {}), 300);
-};
-
-function connectSockets() {
-    closeSockets.forEach(close => close());
-    closeSockets = Object.keys(services).map(id =>
-        openRealtimeSocket(`/ws/queue/${id}`, message => {
-            if (message?.type === "queue_snapshot") scheduleRefresh();
-        })
-    );
-}
-
-export async function loadEmployeePanel(user, { force = false } = {}) {
-    if (!user?.id) return;
-    if (!force && state.userId === user.id && ["loading", "ready"].includes(state.status)) return;
-
-    setState({ status: "loading", error: null, userId: user.id });
-
-    try {
-        await loadVisits();
-
-        const record = await findEmployeeByUser(user.id);
-        if (!record) {
-            setState({ status: "not_employee" });
-            return;
-        }
-
-        const [employee, serviceList, hours, holidays, details] = await Promise.all([
-            getEmployee(record.id),
-            getEmployeeServices(record.id),
-            getEmployeeWorkingHours(record.id),
-            getInstitutionHolidays(record.institution_id).catch(() => []),
-            getEmployeeDetails(record.id).catch(() => null),
-        ]);
-
-        services = Object.fromEntries(serviceList.map(service => [service.id, service]));
-
-        setState({
-            employee: {
-                ...employee,
-                title: "",
-                profile_image: user.profile_image ?? details?.employee?.profile_image ?? null,
-                room: details?.employee?.room ?? null,
-                working_hours: hours?.intervals ?? [],
-                holidays: holidays.map(item => String(item.holiday_date)),
-                services: serviceList,
-            },
-        });
-
-        await refreshEmployeeQueue();
-        connectSockets();
-        setState({ status: "ready" });
-    } catch (error) {
-        setState({ status: "error", error: error.message });
-    }
-}
-
-export function resetEmployeePanel() {
-    closeSockets.forEach(close => close());
-    closeSockets = [];
-    rawEntries = [];
-    services = {};
-    setState({
-        status: "idle", error: null, userId: null, employee: null,
-        entries: [], current: null, stats: EMPTY_STATS, live: null, hourlyLoad: [],
+    // Kontakt odczytujemy wyłącznie dla bieżącego klienta, bez trwałego cache po zakończeniu wizyty.
+    const currentClient = dashboard.current_visit?.client_id
+        ? await getClient(dashboard.current_visit.client_id).catch(() => null) : null;
+    if (token !== generation || version !== refreshVersion) return;
+    const byId = Object.fromEntries(history.map(row => [row.id, row]));
+    queues.flat().filter(row => row.queue_date === dashboard.date &&
+        (!row.employee_id || row.employee_id === employee.id)).forEach(row => {
+        byId[row.id] = { ...byId[row.id], ...Object.fromEntries(Object.entries(row).filter(([,v]) => v != null)) };
+    });
+    const currentVisit = dashboard.current_visit;
+    const entries = Object.values(byId).map(row => ({
+        id: row.id, raw_status: row.status, status: row.status === "done" ? "completed" : row.status,
+        position: row.queue_position, service: services[row.service_id] ?? { id: row.service_id, name: row.service_name ?? "" },
+        client: { id: row.client_id, first_name: row.client_first_name, last_name: row.client_last_name,
+            ...(currentVisit?.queue_entry_id === row.id ? currentClient ?? {} : {}) },
+        client_id: row.client_id, note: row.client_note ?? null,
+        start: row.scheduled_at ?? row.estimated_start_at, delay: row.delay_time ?? 0,
+        visit_id: row.visit_id ?? (currentVisit?.queue_entry_id === row.id ? currentVisit.id : null),
+        started_at: currentVisit?.queue_entry_id === row.id ? currentVisit.actual_start : null,
+    })).sort((a,b) => (a.position ?? 1e9) - (b.position ?? 1e9) || String(a.start).localeCompare(String(b.start)));
+    // Trwająca wizyta pozostaje dostępna po północy, niezależnie od filtra dzisiejszej kolejki.
+    if (currentVisit && !entries.some(row => row.id === currentVisit.queue_entry_id)) entries.push({
+        id: currentVisit.queue_entry_id, raw_status: "in_service", status: "in_service",
+        visit_id: currentVisit.id, started_at: currentVisit.actual_start,
+        client: { id: currentVisit.client_id, ...(currentClient ?? {}) }, client_id: currentVisit.client_id,
+        service: services[currentVisit.service_id] ?? { id: currentVisit.service_id, name: "" },
+    });
+    const own = analytics.employees.find(row => row.employee_id === employee.id);
+    const count = value => entries.filter(row => row.raw_status === value).length;
+    publish({ entries, current: entries.find(row => row.raw_status === "in_service") ?? null, error: null,
+        employee: { ...employee, shift_active: own?.shift_active ?? false },
+        stats: { queueLoad: entries.filter(row => active.includes(row.raw_status)).length,
+            totalToday: dashboard.entries_total, delayMinutes: Math.max(0,...entries.filter(row => active.includes(row.raw_status)).map(row => row.delay ?? 0)),
+            maxDelayMinutes: Math.max(0,...entries.map(row => row.delay ?? 0)),
+            inService: count("in_service"), waiting: count("waiting"), confirmed: count("confirmed"),
+            missed: count("missed"), skipped: count("skipped"), cancelled: count("cancelled") },
+        live: { confirmed: own?.completed ?? 0, avgServiceMinutes: own?.average_visit_minutes,
+            workMinutes: own?.work_minutes, idleMinutes: own?.idle_minutes },
+        hourlyLoad: analytics.visits_started_by_hour.map(row => ({ hour: row.hour, value: row.visits_started })),
     });
 }
-
-// =========================
-// Akcje wizyty
-// =========================
-
-export async function startAppointment(entryId) {
-    const visit = await startVisit(entryId, state.employee.id);
-    visits[entryId] = { visit_id: visit.id, started_at: parseUtc(visit.actual_start)?.toISOString() ?? new Date().toISOString() };
-    await saveVisits();
-    await refreshEmployeeQueue();
-}
-
-const finish = async (entryId, action) => {
-    const visitId = visits[entryId]?.visit_id;
-    if (!visitId) {
-        // Wizyta rozpoczęta na innym urządzeniu / przed wyczyszczeniem pamięci.
-        throw new Error("VISIT_ID_MISSING");
-    }
-
-    await action(visitId, state.employee.id);
-    delete visits[entryId];
-    await saveVisits();
-    await refreshEmployeeQueue();
+const scheduleRefresh = () => {
+    clearTimeout(timer);
+    const token = generation;
+    timer = setTimeout(() => refreshEmployeeQueue().catch(error => {
+        if (token === generation) publish({ error: error.message });
+    }), 300);
 };
-
-export const endAppointment = entryId => finish(entryId, endVisit);
-export const cancelAppointment = entryId => finish(entryId, cancelVisit);
-
-export async function markClientMissed(entryId) {
-    await markMissed(entryId, state.employee.id);
-    await refreshEmployeeQueue();
+export async function loadEmployeePanel(user, { force = false, membershipId = null } = {}) {
+    if (!user?.id) return;
+    if (!force && state.userId === user.id && ["loading", "ready", "choose_institution"].includes(state.status)) return loading;
+    closeSockets.forEach(close => close()); closeSockets = [];
+    const token = ++generation;
+    services = {};
+    publish({ ...empty(), status: "loading", userId: user.id });
+    loading = (async () => {
+        try {
+            const context = await getStaffContext();
+            if (token !== generation) return;
+            const memberships = context.memberships;
+            if (!memberships.length) { publish({ status: "not_employee" }); return; }
+            publish({ memberships });
+            const record = membershipId ? memberships.find(row => row.employee_id === membershipId)
+                : memberships.length === 1 ? memberships[0] : null;
+            if (!record) { publish({ status: "choose_institution" }); return; }
+            const [employee, serviceList, hours, holidays] = await Promise.all([
+                getEmployee(record.employee_id), getEmployeeServices(record.employee_id),
+                getEmployeeWorkingHours(record.employee_id), getInstitutionHolidays(record.institution_id),
+            ]);
+            if (token !== generation) return;
+            services = Object.fromEntries(serviceList.map(row => [row.id, row]));
+            publish({ employee: { ...employee, profile_image: user.profile_image,
+                working_hours: hours.intervals ?? [], holidays: holidays.map(row => row.holiday_date), services: serviceList } });
+            await refreshEmployeeQueue();
+            if (token !== generation) return;
+            closeSockets = Object.keys(services).map(id => openRealtimeSocket(`/ws/queue/${id}`, message => {
+                if (message?.type === "queue_snapshot") scheduleRefresh();
+            }));
+            publish({ status: "ready" });
+        } catch (error) { if (token === generation) publish({ status: "error", error: error.message }); }
+    })();
+    return loading;
 }
-
-// =========================
-// Hook
-// =========================
-
-const subscribe = listener => {
-    listeners.add(listener);
-    return () => listeners.delete(listener);
+export function resetEmployeePanel() {
+    generation++; refreshVersion++;
+    clearTimeout(timer); timer = null;
+    closeSockets.forEach(close => close()); closeSockets = []; services = {}; loading = null;
+    publish(empty());
+}
+export async function startAppointment(id) {
+    const row = state.entries.find(item => item.id === id);
+    if (row?.raw_status !== "confirmed") throw new Error("Only confirmed appointments can start");
+    await startVisit(id, state.employee.id); await refreshEmployeeQueue();
+}
+const finish = async (id, action) => {
+    // Odświeżenie pozwala zakończyć wizytę rozpoczętą na innym urządzeniu.
+    await refreshEmployeeQueue();
+    const row = state.entries.find(item => item.id === id);
+    if (!row?.visit_id) throw new Error("Active visit is no longer available");
+    await action(row.visit_id, state.employee.id); await refreshEmployeeQueue();
 };
-const getSnapshot = () => state;
-
-// Ładuje panel przy pierwszym użyciu i zwraca bieżący stan.
+export const endAppointment = id => finish(id, endVisit);
+export const cancelAppointment = id => finish(id, cancelVisit);
+export async function markClientMissed(id) {
+    if (state.entries.find(row => row.id === id)?.raw_status !== "confirmed") throw new Error("Only confirmed appointments can be marked missed");
+    await markMissed(id, state.employee.id); await refreshEmployeeQueue();
+}
 export function useEmployeePanel(user) {
-    const snapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
-
-    useEffect(() => {
-        if (user?.role === "employee" || user?.role === "admin") loadEmployeePanel(user);
-    }, [user?.id]);
-
-    return snapshot;
+    const panel = useSyncExternalStore(subscribe, snapshot, snapshot);
+    useEffect(() => { if (["employee", "admin"].includes(user?.role)) loadEmployeePanel(user); }, [user]);
+    return panel;
 }

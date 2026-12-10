@@ -1,3 +1,7 @@
+import * as adminApi from "../../api/admin/adminApi";
+import { useAdminMutation } from "../../hooks/useAdminMutation";
+// Ekran odczytuje dane wybranej instytucji z API, zamiast modyfikować makiety.
+import { withAdminPanel } from "../../components/admin/withAdminPanel";
 import React, { useState } from "react";
 import { ScrollView, Text, TextInput, TouchableOpacity, View } from "react-native";
 
@@ -13,9 +17,10 @@ const YEARS_AHEAD = 2;
 
 const daysInMonth = (year, month) => new Date(year, month + 1, 0).getDate();
 
-export default function AdminHolidayScreen({ navigation }) {
+function AdminHolidayScreen({ panel, navigation }) {
     const { t } = useLanguage();
     const { showMessage } = useMessage();
+    const mutate = useAdminMutation();
 
     const [year, setYear] = useState(null);
     const [month, setMonth] = useState(null);
@@ -53,9 +58,12 @@ export default function AdminHolidayScreen({ navigation }) {
             return;
         }
 
-        // TODO: zapisać przez API (np. zamknięcie dnia instytucji) z datą i opisem.
-        showMessage(t.holidayAdded, "success");
-        navigation.goBack();
+        mutate(async () => {
+            const holiday_date = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+            await adminApi.addHoliday(panel.institution.id, { holiday_date, description });
+            showMessage(t.holidayAdded, "success");
+            navigation.goBack();
+        });
     };
 
     return (
@@ -117,3 +125,5 @@ export default function AdminHolidayScreen({ navigation }) {
         </View>
     );
 }
+
+export default withAdminPanel(AdminHolidayScreen);

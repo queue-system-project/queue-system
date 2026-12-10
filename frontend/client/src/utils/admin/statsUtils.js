@@ -1,6 +1,8 @@
 // Formatowanie i agregacja statystyk pracownika (czasy w minutach).
 
 export const formatDuration = minutes => {
+    if (minutes == null) return "—";
+    minutes = Math.round(minutes);
     const hours = Math.floor(minutes / 60);
     const rest = Math.round(minutes % 60);
 
@@ -29,19 +31,19 @@ export const daysBetween = (start, endExclusive) => {
     return days;
 };
 
-// Suma potwierdzonych i czasu pracy; średni czas obsługi ważony liczbą wizyt;
-// średni czas bezczynności liczony na dzień pracy.
+// Liczba zakończonych wizyt i średnia ważona; brak grafiku pozostaje brakiem danych.
 export const aggregateStats = days => {
-    const worked = days.filter(day => day && day.working);
-    const confirmed = worked.reduce((sum, day) => sum + day.confirmed, 0);
-    const serviceTotal = worked.reduce((sum, day) => sum + day.avgServiceMinutes * day.confirmed, 0);
-
-    return {
-        confirmed,
-        avgServiceMinutes: confirmed ? Math.round(serviceTotal / confirmed) : 0,
-        workMinutes: worked.reduce((sum, day) => sum + day.workMinutes, 0),
-        avgIdleMinutes: worked.length
-            ? Math.round(worked.reduce((sum, day) => sum + day.idleMinutes, 0) / worked.length)
-            : 0,
+    const available = days.filter(Boolean);
+    if (!available.length) return null;
+    const confirmed = available.reduce((sum, day) => sum + day.confirmed, 0);
+    const measured = available.filter(day => day.avgServiceMinutes != null);
+    const measuredCount = measured.reduce((sum, day) => sum + day.confirmed, 0);
+    const workKnown = available.every(day => day.workMinutes != null);
+    const idleKnown = available.every(day => day.idleMinutes != null);
+    const worked = available.filter(day => day.working);
+    return { confirmed,
+        avgServiceMinutes: measuredCount ? Math.round(measured.reduce((sum, day) => sum + day.avgServiceMinutes * day.confirmed, 0) / measuredCount) : null,
+        workMinutes: workKnown ? available.reduce((sum, day) => sum + day.workMinutes, 0) : null,
+        avgIdleMinutes: idleKnown && worked.length ? Math.round(worked.reduce((sum, day) => sum + day.idleMinutes, 0) / worked.length) : null,
     };
 };

@@ -1,5 +1,10 @@
 export const adminTranslations = {
     en: {
+        statusConfirmed: "Confirmed",
+        statusSkipped: "No confirmation",
+        selectInstitution: "Choose institution",
+        visitsByHour: "Visits started by hour",
+
         adminToday: "Today",
         liveStatistic: "Live Statistic",
 
@@ -176,6 +181,11 @@ export const adminTranslations = {
     },
 
     pl: {
+        statusConfirmed: "Potwierdzona",
+        statusSkipped: "Brak potwierdzenia",
+        selectInstitution: "Wybierz instytucję",
+        visitsByHour: "Rozpoczęte wizyty według godzin",
+
         adminToday: "Dzisiaj",
         liveStatistic: "Statystyki na żywo",
 

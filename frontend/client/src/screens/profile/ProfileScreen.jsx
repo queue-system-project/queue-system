@@ -1,3 +1,5 @@
+// Wspólny kontekst czyści panele i połączenia także przy wylogowaniu z profilu.
+import { useAuth } from "../../context/AuthContext";
 import React, { useCallback, useState } from "react";
 import { ActivityIndicator, Image, Modal, ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -7,8 +9,8 @@ import { profileStyles as styles } from "../../styles/profile/profileStyle";
 import BottomNavigation from "../../components/BottomNavigation";
 import { useLanguage } from "../../context/LanguageContext";
 
-import { clearAuthData, getUserId } from "../../api/auth/tokenStorage";
-import { deleteAccount, getProfile, logoutUser } from "../../api/profile/profileApi";
+import { getUserId } from "../../api/auth/tokenStorage";
+import { deleteAccount, getProfile } from "../../api/profile/profileApi";
 
 const menuItems = [
     { titleKey: "helpSupport", screen: "HelpSupport" },
@@ -20,6 +22,7 @@ const menuItems = [
 
 export default function ProfileScreen({ navigation }) {
     const { t } = useLanguage();
+    const { signOut } = useAuth();
 
     const [deleteModalVisible, setDeleteModalVisible] = useState(false);
     const [user, setUser] = useState(null);
@@ -33,7 +36,7 @@ export default function ProfileScreen({ navigation }) {
             const userId = await getUserId();
 
             if (!userId) {
-                await clearAuthData();
+                await signOut({ serverSessionRemoved: true });
 
                 navigation.reset({
                     index: 0,
@@ -52,7 +55,7 @@ export default function ProfileScreen({ navigation }) {
         } finally {
             setLoading(false);
         }
-    }, [navigation]);
+    }, [navigation, signOut]);
 
     useFocusEffect(
         useCallback(() => {
@@ -62,14 +65,12 @@ export default function ProfileScreen({ navigation }) {
 
     const handleLogout = async () => {
         try {
-            await logoutUser();
+            await signOut();
 
         } catch (error) {
             console.error("Logout error:", error);
 
         } finally {
-            await clearAuthData();
-
             navigation.reset({
                 index: 0,
                 routes: [{ name: "Login" }],
@@ -84,7 +85,7 @@ export default function ProfileScreen({ navigation }) {
             setDeleting(true);
 
             await deleteAccount();
-            await clearAuthData();
+            await signOut({ serverSessionRemoved: true });
 
             setDeleteModalVisible(false);
 

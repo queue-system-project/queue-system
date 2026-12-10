@@ -1,3 +1,5 @@
+// Powrót do logowania usuwa także dane i połączenia poprzedniej sesji.
+import { useAuth } from "../../context/AuthContext";
 import React, {useCallback, useState,} from "react";
 import {ActivityIndicator, Image, ScrollView, Text, TouchableOpacity, View} from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -5,10 +7,11 @@ import { useFocusEffect } from "@react-navigation/native";
 
 import {profileDetailsStyles as styles,} from "../../styles/profile/profileDetailsStyle";
 import BottomNavigation from "../../components/BottomNavigation";
-import {clearAuthData, getUserId,} from "../../api/auth/tokenStorage";
+import {getUserId,} from "../../api/auth/tokenStorage";
 import {getProfile,} from "../../api/profile/profileApi";
 
 export default function ProfileDetailsScreen({navigation,}) {
+    const { signOut } = useAuth();
     const [user, setUser] = useState(null);
     const [loading, setLoading] = useState(true);
 
@@ -20,7 +23,7 @@ export default function ProfileDetailsScreen({navigation,}) {
                 const userId = await getUserId();
 
                 if (!userId) {
-                    await clearAuthData();
+                    await signOut({ serverSessionRemoved: true });
 
                     navigation.reset({
                         index: 0,
@@ -43,7 +46,7 @@ export default function ProfileDetailsScreen({navigation,}) {
                 setLoading(false);
             }
         },
-        [navigation]
+        [navigation, signOut]
     );
 
 

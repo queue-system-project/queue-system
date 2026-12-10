@@ -1,3 +1,5 @@
+// Ekran odczytuje dane wybranej instytucji z API, zamiast modyfikować makiety.
+import { withAdminPanel } from "../../components/admin/withAdminPanel";
 import React from "react";
 import { Image, ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -7,7 +9,6 @@ import AppointmentsLineChart from "../../components/admin/AppointmentsLineChart"
 import EmployeeLoadChart from "../../components/admin/EmployeeLoadChart";
 
 import { useLanguage } from "../../context/LanguageContext";
-import { adminDashboardMock } from "../../constants/admin/adminDashboardMock";
 import { adminHomeStyles as styles } from "../../styles/admin/adminHomeStyle";
 
 const GREEN = "#3BDB3D";
@@ -24,11 +25,10 @@ function StatCard({ label, value, color }) {
     );
 }
 
-export default function AdminHomeScreen({ navigation }) {
+function AdminHomeScreen({ panel, navigation }) {
     const { t } = useLanguage();
 
-    // TODO: podmienić na dane z API, gdy backend udostępni dashboard.
-    const dashboard = adminDashboardMock;
+    const dashboard = panel.dashboard;
     const { institution, clients, employees, appointments, services } = dashboard;
 
     const formattedDate = (dashboard.date ? new Date(dashboard.date) : new Date())
@@ -127,16 +127,17 @@ export default function AdminHomeScreen({ navigation }) {
                     <StatCard label={t.statTotal} value={services.total}/>
                     <StatCard
                         label={t.statAvgServiceTime}
-                        value={`${services.avgServiceMinutes} ${t.min}`}
+                        value={`${services.avgServiceMinutes ?? "—"} ${t.min}`}
                     />
                 </View>
 
                 {/* APPOINTMENTS OVER TIME */}
                 <View style={styles.chartHeader}>
-                    <Text style={styles.chartTitle}>{t.appointmentsOverTime}</Text>
+                    <Text style={styles.chartTitle}>{t.visitsByHour}</Text>
                     <Text style={styles.chartFilter}>{t.allServices}</Text>
                 </View>
-                <AppointmentsLineChart data={dashboard.appointmentsOverTime}/>
+                {/* Pełne 24 godziny pozostają czytelne na wąskim ekranie. */}
+                <ScrollView horizontal><View style={{ width: 960 }}><AppointmentsLineChart data={dashboard.appointmentsOverTime}/></View></ScrollView>
 
                 {/* EMPLOYEE LOAD */}
                 <View style={styles.chartHeader}>
@@ -150,3 +151,5 @@ export default function AdminHomeScreen({ navigation }) {
         </View>
     );
 }
+
+export default withAdminPanel(AdminHomeScreen);

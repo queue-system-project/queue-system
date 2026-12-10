@@ -1,9 +1,11 @@
-import React, {createContext, useContext, useEffect, useState,} from "react";
-import {saveAuthData, getAccessToken, getUserId, clearAuthData,} from "../api/auth/tokenStorage";
+import React, {createContext, useContext, useEffect, useState, useCallback, useRef,} from "react";
+import {getAccessToken, getUserId, clearAuthData,} from "../api/auth/tokenStorage";
 import { getUser } from "../api/user/userApi";
 import { registerForPushNotifications } from "../services/pushNotifications";
 import { removePushDevice } from "../api/notifications/pushApi";
 import { resetEmployeePanel } from "../store/employeePanelStore";
+import { resetAdminPanel } from "../store/adminPanelStore";
+import { authorizedRequest } from "../api/authorizedRequest";
 
 const AuthContext = createContext(null);
 
@@ -11,21 +13,19 @@ export function AuthProvider({ children }) {
     const [user, setUser] = useState(null);
     const [loading, setLoading] = useState(true);
     const [pushDeviceId, setPushDeviceId] = useState(null);
-
-    useEffect(() => {
-        restoreSession();
-    }, []);
+    const pushRegistration = useRef(null);
 
     useEffect(() => {
         if (!user?.id) return;
 
         let cancelled = false;
 
-        registerForPushNotifications()
+        pushRegistration.current = registerForPushNotifications()
             .then(device => {
                 if (!cancelled && device?.id) {
                     setPushDeviceId(device.id);
                 }
+                return device;
             })
             .catch(error => {
                 console.error("PUSH REGISTRATION ERROR:", error);
@@ -36,6 +36,8 @@ export function AuthProvider({ children }) {
         };
     }, [user?.id]);
 
+    // Odtworzenie sesji jest lokalne dla efektu uruchamianego przy starcie aplikacji.
+    useEffect(() => {
     const restoreSession = async () => {
         try {
             const token = await getAccessToken();
@@ -58,27 +60,39 @@ export function AuthProvider({ children }) {
             setLoading(false);
         }
     };
+    restoreSession();
+    }, []);
 
     const signIn = (userData) => {
+        resetEmployeePanel();
+        resetAdminPanel();
+        setPushDeviceId(null);
         setUser(userData);
     };
 
-    const signOut = async () => {
+    const signOut = useCallback(async ({ serverSessionRemoved = false } = {}) => {
         // Panel pracownika trzyma połączenia WebSocket i dane poprzedniego konta.
         resetEmployeePanel();
+        resetAdminPanel();
 
         try {
-            if (pushDeviceId) {
-                await removePushDevice(pushDeviceId);
+            // Rejestracja rozpoczęta przed wylogowaniem musi zakończyć się przed odłączeniem urządzenia.
+            const deviceId = pushDeviceId ?? (serverSessionRemoved ? null : (await pushRegistration.current)?.id);
+            if (deviceId && !serverSessionRemoved) {
+                await removePushDevice(deviceId);
             }
         } catch (error) {
             console.error("PUSH REMOVE ERROR:", error);
         } finally {
+            // Wylogowanie unieważnia również sesję na serwerze i jej połączenia realtime.
+            try { if (!serverSessionRemoved) await authorizedRequest("/api/auth/logout", "POST"); }
+            catch (error) { console.warn("Nie udało się unieważnić sesji serwera", error.message); }
             setPushDeviceId(null);
+            pushRegistration.current = null;
             await clearAuthData();
             setUser(null);
         }
-    };
+    }, [pushDeviceId]);
 
     const updateUser = (userData) => {
         setUser(userData);

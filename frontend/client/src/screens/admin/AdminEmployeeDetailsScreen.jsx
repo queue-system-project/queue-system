@@ -1,3 +1,7 @@
+import * as adminApi from "../../api/admin/adminApi";
+import { useAdminMutation } from "../../hooks/useAdminMutation";
+// Ekran odczytuje dane wybranej instytucji z API, zamiast modyfikować makiety.
+import { withAdminPanel } from "../../components/admin/withAdminPanel";
 import React, { useState } from "react";
 import { ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -9,34 +13,29 @@ import EmployeeAvatar from "../../components/admin/EmployeeAvatar";
 
 import { useLanguage } from "../../context/LanguageContext";
 import { useMessage } from "../../context/MessageContext";
-import { adminEmployeesMock } from "../../constants/admin/adminEmployeesMock";
-import { adminServicesMock } from "../../constants/admin/adminInstitutionMock";
 import { EMPLOYEE_STATUSES } from "../../constants/admin/employeeStatuses";
 import { buildWorkingHours } from "../../utils/workingHours";
 import { adminScreensStyles as styles } from "../../styles/admin/adminScreensStyle";
 import { institutionDetailsStyles as hoursStyles } from "../../styles/institution/institutionDetailsStyle";
 
-export default function AdminEmployeeDetailsScreen({ navigation, route }) {
+function AdminEmployeeDetailsScreen({ panel, navigation, route }) {
     const { t } = useLanguage();
     const { showMessage } = useMessage();
+    const mutate = useAdminMutation();
     const [deleteVisible, setDeleteVisible] = useState(false);
 
-    // TODO: podmienić na dane pracownika z API.
-    const employee = route?.params?.employee ?? adminEmployeesMock[0];
+    const employee = panel.employees.find(row => row.id === route?.params?.employee?.id) ?? route?.params?.employee ?? {};
 
-    const handleDelete = () => {
-        // TODO: usunąć konto pracownika przez API. Do tego czasu usuwamy go z mocka,
-        // żeby zniknął z list.
-        const index = adminEmployeesMock.findIndex(item => item.id === employee.id);
-        if (index !== -1) adminEmployeesMock.splice(index, 1);
-
+    // Usunięcie wyłącza przypisanie do instytucji; konto użytkownika pozostaje zachowane.
+    const handleDelete = () => mutate(async () => {
+        await adminApi.deleteEmployee(employee.id);
         setDeleteVisible(false);
         showMessage(t.employeeDeleted, "success");
         navigation.goBack();
-    };
+    });
     const status = EMPLOYEE_STATUSES[employee.status] ?? EMPLOYEE_STATUSES.offline;
 
-    const services = adminServicesMock.filter(service =>
+    const services = panel.services.filter(service =>
         (employee.service_ids ?? []).includes(service.id)
     );
 
@@ -167,3 +166,5 @@ export default function AdminEmployeeDetailsScreen({ navigation, route }) {
         </View>
     );
 }
+
+export default withAdminPanel(AdminEmployeeDetailsScreen);

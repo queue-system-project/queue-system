@@ -6,7 +6,6 @@ import BottomNavigation from "../../components/BottomNavigation";
 
 import { useAuth } from "../../context/AuthContext";
 import { useLanguage } from "../../context/LanguageContext";
-import { logoutUser } from "../../api/profile/profileApi";
 import { profileStyles as styles } from "../../styles/profile/profileStyle";
 import { adminScreensStyles } from "../../styles/admin/adminScreensStyle";
 
@@ -30,12 +29,11 @@ export default function AdminSettingsScreen({ navigation }) {
 
     const handleLogout = async () => {
         try {
-            await logoutUser();
+            // Wspólne wylogowanie najpierw odłącza push, potem unieważnia sesję.
+            await signOut();
         } catch (error) {
             console.error("Logout error:", error);
         } finally {
-            await signOut();
-
             navigation.reset({
                 index: 0,
                 routes: [{ name: "Login" }],

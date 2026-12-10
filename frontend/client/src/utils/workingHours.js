@@ -4,21 +4,20 @@ const DAYS = [
 ];
 
 export function buildWorkingHours(workingHours) {
-    const hoursByDay = new Map(
-        workingHours.map(item => [item.day_of_week, item])
-    );
+    // Kilka przedziałów jednego dnia musi pozostać widoczne, również w podglądzie profilu.
 
     return DAYS.map((day, index) => {
-        const workingHour = hoursByDay.get(index);
+        const intervals = workingHours.filter(item => item.day_of_week === index)
+            .sort((a,b) => a.start_time.localeCompare(b.start_time));
 
-        if (!workingHour) {
+        if (!intervals.length) {
             return { day, closed: true };
         }
 
         return {
             day,
-            from: workingHour.start_time,
-            to: workingHour.end_time,
+            from: intervals.map(row => row.start_time.slice(0, 5)).join("\n"),
+            to: intervals.map(row => row.end_time.slice(0, 5)).join("\n"),
             closed: false,
         };
     });

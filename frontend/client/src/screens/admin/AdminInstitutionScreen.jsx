@@ -1,3 +1,5 @@
+// Ekran odczytuje dane wybranej instytucji z API, zamiast modyfikować makiety.
+import { withAdminPanel } from "../../components/admin/withAdminPanel";
 import React, { useState } from "react";
 import { Image, ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { useIsFocused } from "@react-navigation/native";
@@ -10,19 +12,17 @@ import ServiceStats from "../../components/admin/ServiceStats";
 
 import { useLanguage } from "../../context/LanguageContext";
 import { getCategoryLabel } from "../../constants/admin/adminFormOptions";
-import { adminInstitutionMock, adminServicesMock } from "../../constants/admin/adminInstitutionMock";
 import { adminScreensStyles as styles } from "../../styles/admin/adminScreensStyle";
 
-export default function AdminInstitutionScreen({ navigation }) {
+function AdminInstitutionScreen({ panel, navigation }) {
     const { t } = useLanguage();
     const [search, setSearch] = useState("");
 
-    // Odświeża dane po powrocie z tworzenia/edycji (dane z mocka).
+    // Odświeża dane po powrocie z tworzenia/edycji (odczyt API).
     useIsFocused();
 
-    // TODO: podmienić na dane z API instytucji admina.
-    const institution = adminInstitutionMock;
-    const services = adminServicesMock;
+    const institution = panel.institution;
+    const services = panel.services;
 
     const query = search.trim().toLowerCase();
     const filteredServices = services.filter(service =>
@@ -128,3 +128,5 @@ export default function AdminInstitutionScreen({ navigation }) {
         </View>
     );
 }
+
+export default withAdminPanel(AdminInstitutionScreen);

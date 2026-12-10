@@ -17,7 +17,8 @@ import { adminScreensStyles as adminStyles } from "../../styles/admin/adminScree
 import { employeePanelStyles as styles } from "../../styles/employee/employeePanelStyle";
 
 // Klienci, którzy jeszcze mogą zostać obsłużeni dziś (anulowani i obsłużeni odpadają).
-const UPCOMING_STATUSES = ["waiting", "missed"];
+// Pominięci i nieobecni nie wracają do listy oczekujących.
+const UPCOMING_STATUSES = ["waiting", "confirmed"];
 
 function LiveCard({ label, value }) {
     return (
@@ -56,7 +57,7 @@ export default function EmployeeQueueScreen({ navigation }) {
             { label: t.delayTime, value: `+ ${stats.delayMinutes} ${t.min}` },
         ]
         : [
-            { label: t.maxQueueLoad, value: stats.totalToday ?? 0 },
+            { label: t.statTotal, value: stats.totalToday ?? 0 },
             { label: t.maxDelayTime, value: `${stats.maxDelayMinutes ?? 0} ${t.min}` },
         ];
     const breakdown = shiftActive ? stats : { ...stats, inService: null, waiting: null };
@@ -65,7 +66,7 @@ export default function EmployeeQueueScreen({ navigation }) {
     const matches = item => getAppointmentClientName(item, t).toLowerCase().includes(query);
 
     const remaining = entries.filter(item => UPCOMING_STATUSES.includes(item.status) && matches(item));
-    const next = remaining.find(item => item.status === "waiting") ?? null;
+    const next = remaining.find(item => item.raw_status === "confirmed") ?? null;
     const upcoming = remaining.filter(item => item !== next);
     const current = currentEntry && matches(currentEntry) ? currentEntry : null;
 
@@ -176,9 +177,8 @@ export default function EmployeeQueueScreen({ navigation }) {
                         style={styles.searchBar}
                     />
 
-                    {shiftActive
-                        ? renderQueue()
-                        : <EmptyMessage title={t.shiftEnded} text={t.shiftEndedText} centered/>}
+                    {/* Stan serwera pozostaje widoczny także po końcu grafiku. */}
+                    {renderQueue()}
                 </ScrollView>
             ) : (
                 <EmployeePanelState panel={panel} user={user}/>

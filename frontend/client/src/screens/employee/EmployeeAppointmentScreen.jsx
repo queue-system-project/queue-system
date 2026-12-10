@@ -19,7 +19,7 @@ const pad = value => String(value).padStart(2, "0");
 
 // Czas od rozpoczęcia wizyty w formacie "mm : ss" (odświeżany co sekundę).
 function useElapsed(startedAt) {
-    const [now, setNow] = useState(Date.now());
+    const [now, setNow] = useState(() => Date.now());
 
     useEffect(() => {
         if (!startedAt) return undefined;

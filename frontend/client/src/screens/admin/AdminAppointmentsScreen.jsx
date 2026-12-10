@@ -1,5 +1,7 @@
+// Ekran odczytuje dane wybranej instytucji z API, zamiast modyfikować makiety.
+import { withAdminPanel } from "../../components/admin/withAdminPanel";
 import React, { useState } from "react";
-import { ScrollView, Text, TouchableOpacity, View } from "react-native";
+import { ScrollView, Text, View } from "react-native";
 
 import BottomNavigation from "../../components/BottomNavigation";
 import AdminBackHeader from "../../components/admin/AdminBackHeader";
@@ -7,16 +9,14 @@ import AdminSearchBar from "../../components/admin/AdminSearchBar";
 import AppointmentCard, { getClientName } from "../../components/admin/AppointmentCard";
 
 import { useLanguage } from "../../context/LanguageContext";
-import { adminAppointmentsMock } from "../../constants/admin/adminAppointmentsMock";
 import { adminScreensStyles as styles } from "../../styles/admin/adminScreensStyle";
 
-export default function AdminAppointmentsScreen({ navigation, route }) {
+function AdminAppointmentsScreen({ panel, navigation, route }) {
     const { t } = useLanguage();
     const [search, setSearch] = useState("");
 
-    // TODO: podmienić na wizyty z API. Bez queueId pokazujemy wszystkie.
     const queueId = route?.params?.queueId;
-    const appointments = adminAppointmentsMock
+    const appointments = panel.appointments
         .filter(item => queueId == null || item.queue_id === queueId)
         .sort((a, b) => new Date(a.start) - new Date(b.start));
 
@@ -26,7 +26,7 @@ export default function AdminAppointmentsScreen({ navigation, route }) {
     );
 
     const current = filtered.find(item => item.status === "in_service");
-    const next = filtered.find(item => item.status === "waiting");
+    const next = filtered.find(item => item.status === "confirmed");
     const upcoming = filtered.filter(item => item !== current && item !== next);
 
     const sections = [
@@ -76,3 +76,5 @@ export default function AdminAppointmentsScreen({ navigation, route }) {
         </View>
     );
 }
+
+export default withAdminPanel(AdminAppointmentsScreen);

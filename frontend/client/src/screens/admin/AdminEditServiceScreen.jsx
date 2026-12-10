@@ -1,3 +1,7 @@
+import * as adminApi from "../../api/admin/adminApi";
+import { useAdminMutation } from "../../hooks/useAdminMutation";
+// Ekran odczytuje dane wybranej instytucji z API, zamiast modyfikować makiety.
+import { withAdminPanel } from "../../components/admin/withAdminPanel";
 import React, { useState } from "react";
 import { ScrollView, Text, TextInput, View } from "react-native";
 
@@ -6,7 +10,6 @@ import AdminSelect from "../../components/admin/AdminSelect";
 
 import { useLanguage } from "../../context/LanguageContext";
 import { useMessage } from "../../context/MessageContext";
-import { adminServicesMock } from "../../constants/admin/adminInstitutionMock";
 import { DURATION_OPTIONS, MAX_QUEUE_OPTIONS } from "../../constants/admin/adminFormOptions";
 import { adminScreensStyles as styles } from "../../styles/admin/adminScreensStyle";
 
@@ -22,16 +25,16 @@ const EMPTY_SERVICE = {
 
 const toOptions = values => values.map(value => ({ value, label: String(value) }));
 
-export default function AdminEditServiceScreen({ navigation, route }) {
+function AdminEditServiceScreen({ panel, navigation, route }) {
     const { t } = useLanguage();
     const { showMessage } = useMessage();
+    const mutate = useAdminMutation();
 
-    // TODO: podmienić na dane usługi z API.
     // mode "create": ten sam formularz służy do tworzenia nowej usługi.
     const isCreate = route?.params?.mode === "create";
     const service = isCreate
         ? EMPTY_SERVICE
-        : route?.params?.service ?? adminServicesMock[0];
+        : panel.services.find(row => row.id === route?.params?.service?.id) ?? route?.params?.service ?? {};
 
     const [maxQueueLength, setMaxQueueLength] = useState(service.max_queue_length ?? 10);
     const [duration, setDuration] = useState(service.standard_duration ?? 15);
@@ -52,24 +55,11 @@ export default function AdminEditServiceScreen({ navigation, route }) {
             description: description.trim(),
         };
 
-        if (isCreate) {
-            // TODO: utworzyć usługę przez API (POST /api/services). Do tego czasu
-            // dopisujemy ją do mocka, żeby pojawiła się na liście usług.
-            const nextId = Math.max(0, ...adminServicesMock.map(item => item.id)) + 1;
-            adminServicesMock.push({ ...updated, id: nextId, spots: maxQueueLength });
-
-            showMessage(t.createServiceSaved, "success");
+        mutate(async () => {
+            await adminApi.saveService(panel.institution.id, isCreate ? null : service.id, updated);
+            showMessage(isCreate ? t.createServiceSaved : t.editServiceSaved, "success");
             navigation.goBack();
-            return;
-        }
-
-        // TODO: zapisać przez API (PUT /api/services/{id}). Do tego czasu aktualizujemy mock,
-        // żeby zmiana była widoczna też na liście usług.
-        const mock = adminServicesMock.find(item => item.id === service.id);
-        if (mock) Object.assign(mock, updated);
-
-        showMessage(t.editServiceSaved, "success");
-        navigation.popTo("AdminServiceDetails", { service: updated });
+        });
     };
 
     return (
@@ -130,3 +120,5 @@ export default function AdminEditServiceScreen({ navigation, route }) {
         </View>
     );
 }
+
+export default withAdminPanel(AdminEditServiceScreen);
