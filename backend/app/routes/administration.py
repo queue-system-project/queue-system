@@ -1,5 +1,5 @@
 """Administracja istniejącą instytucją; rola admin nie zastępuje przynależności."""
-from datetime import date
+from datetime import date, datetime
 from uuid import UUID, uuid4
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field, ConfigDict
@@ -11,6 +11,7 @@ from app.routes.queue import lock_service
 from app.routes.employees import lock_management
 from app.models.catalog import Institution, Service, InstitutionCategory
 from app.models.queue import QueueEntry
+from app.models.queue_history import QueueLengthSnapshot
 from app.models.settings import SystemSettings
 from app.models.employees import Employee
 from app.schemas.catalog import ServiceResponse, InstitutionResponse
@@ -272,6 +273,29 @@ async def institution_history(institution_id: UUID, day: date | None = None,
         own = select(Employee.id).where(Employee.user_id == user.id, Employee.employee_status == "active")
         query = query.where(QueueEntry.employee_id.in_(own) | (QueueEntry.missed_by == user.id))
     return (await db.scalars(query.order_by(QueueEntry.queue_date.desc(), QueueEntry.created_at.desc(), QueueEntry.id)
+                             .limit(limit).offset(offset))).all()
+
+
+class QueueLengthPoint(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    service_id: UUID
+    queue_date: date
+    queue_length: int
+    recorded_at: datetime
+
+
+@router.get("/institutions/{institution_id}/queue-length-history", response_model=list[QueueLengthPoint])
+async def queue_length_history(institution_id: UUID, service_id: UUID | None = None, day: date | None = None,
+        limit: int = Query(500, ge=1, le=2000), offset: int = Query(0, ge=0),
+        user=Depends(get_current_user), db=Depends(get_db)):
+    # Długość kolejki to dane zbiorcze, bez danych klientów: widzi ją każdy aktywny pracownik instytucji.
+    await require_institution(db, user, institution_id)
+    query = select(QueueLengthSnapshot).where(QueueLengthSnapshot.institution_id == institution_id,
+                                              QueueLengthSnapshot.queue_date == (day or business_date()))
+    if service_id:
+        query = query.where(QueueLengthSnapshot.service_id == service_id)
+    # Kolejność chronologiczna, gotowa do wykresu.
+    return (await db.scalars(query.order_by(QueueLengthSnapshot.recorded_at, QueueLengthSnapshot.id)
                              .limit(limit).offset(offset))).all()
 # Liczniki kolejki dotyczą wskazanego dnia, zamiast sumować również przyszłe
 # rezerwacje. Dotychczasowe pola liczbowe pozostają zgodne z klientami API.

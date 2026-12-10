@@ -1,9 +1,10 @@
 """Zapis powiadomienia i stanu kolejki w tej samej transakcji."""
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.models.notifications import Notification
 from app.models.push import PushJob
 from app.models.queue import QueueEntry
+from app.models.queue_history import QueueLengthSnapshot
 from app.models.users import User
 from  app.services.realtime import changed
 
@@ -55,6 +56,25 @@ MESSAGES = {
 }
 
 
+async def record_queue_length(db, entry):
+    """Zapisz długość kolejki dnia wpisu, jeśli różni się od ostatniego zapisu.
+
+    Wywoływane pod blokadą usługi, więc odczyt ostatniej wartości i zapis nie ścigają się.
+    """
+    length = await db.scalar(select(func.count(QueueEntry.id)).where(
+        QueueEntry.service_id == entry.service_id,
+        QueueEntry.queue_date == entry.queue_date,
+        QueueEntry.status.in_(("waiting", "confirmed")),
+    ))
+    last = await db.scalar(select(QueueLengthSnapshot.queue_length).where(
+        QueueLengthSnapshot.service_id == entry.service_id,
+        QueueLengthSnapshot.queue_date == entry.queue_date,
+    ).order_by(QueueLengthSnapshot.recorded_at.desc(), QueueLengthSnapshot.id.desc()).limit(1))
+    if last != length:
+        db.add(QueueLengthSnapshot(institution_id=entry.institution_id, service_id=entry.service_id,
+                                   queue_date=entry.queue_date, queue_length=length))
+
+
 async def queue_changed(db, entry, update_eta=True):
     """Wywołuj raz na rzeczywistą zmianę stanu, przy utrzymanej blokadzie usługi.
 
@@ -80,6 +100,7 @@ async def queue_changed(db, entry, update_eta=True):
     ))).all()
     changed(db, f"service:{entry.service_id}", f"user:{entry.client_id}",
             *(f"user:{client_id}" for client_id in clients))
+    await record_queue_length(db, entry)
     if entry.status not in ("waiting", "confirmed", "in_service"):
         entry.estimated_wait_time = None
         entry.estimated_start_at = None
