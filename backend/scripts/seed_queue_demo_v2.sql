@@ -38,7 +38,6 @@ DELETE FROM institutions i WHERE (i.id,i.name) IN (
  AND NOT EXISTS (SELECT 1 FROM institution_working_hours x WHERE x.institution_id=i.id)
  AND NOT EXISTS (SELECT 1 FROM institution_holidays x WHERE x.institution_id=i.id)
  AND NOT EXISTS (SELECT 1 FROM institution_day_closures x WHERE x.institution_id=i.id)
- AND NOT EXISTS (SELECT 1 FROM last_minute_offers x WHERE x.institution_id=i.id)
  AND NOT EXISTS (SELECT 1 FROM daily_reports x WHERE x.institution_id=i.id)
  AND NOT EXISTS (SELECT 1 FROM system_settings x WHERE x.institution_id=i.id)
  AND NOT EXISTS (SELECT 1 FROM audit_logs x WHERE x.entity_id=i.id);
@@ -150,15 +149,13 @@ JOIN demo_users u ON u.role='client' AND u.person_no=1+((i.n*3+k-4)%24)
 CROSS JOIN demo_dates dd CROSS JOIN LATERAL (SELECT CASE WHEN k<=6 THEN dd.past_day ELSE dd.future_day END "day") dt;
 INSERT INTO queue_entries(id,institution_id,service_id,client_id,employee_id,queue_position,status,estimated_wait_time,queue_date,scheduled_at,estimated_start_at,initial_estimated_start_at,eta_updated_at,created_at,updated_at,confirmed_at,arrival_time)
 SELECT id,institution_id,service_id,client_id,employee_id,CASE WHEN status='waiting' THEN 1 ELSE NULL END,status,0,queue_date,start_utc,start_utc,start_utc,now() AT TIME ZONE 'UTC',LEAST(start_utc-interval '1 day',now() AT TIME ZONE 'UTC'),now() AT TIME ZONE 'UTC',CASE WHEN status='done' THEN start_utc-interval '10 minutes' END,CASE WHEN status='done' THEN start_utc END FROM demo_entries;
-INSERT INTO visits(queue_entry_id,client_id,employee_id,service_id,planned_start,planned_end,actual_start,actual_end,standard_duration,actual_duration,delay_duration,status)
-SELECT id,client_id,employee_id,service_id,start_utc,start_utc+duration*interval '1 minute',start_utc,start_utc+duration*interval '1 minute',duration,duration,0,status FROM demo_entries WHERE status='done';
+INSERT INTO visits(queue_entry_id,client_id,employee_id,service_id,planned_start,actual_start,actual_end,standard_duration,actual_duration,delay_duration,status)
+SELECT id,client_id,employee_id,service_id,start_utc,start_utc,start_utc+duration*interval '1 minute',duration,duration,0,status FROM demo_entries WHERE status='done';
 INSERT INTO institution_reviews(id,queue_entry_id,institution_id,client_id,rating,created_at)
 SELECT uuid_generate_v4(),id,institution_id,client_id,CASE WHEN (k+n)%7=0 THEN 3 WHEN (k+n)%3=0 THEN 4 ELSE 5 END,(start_utc+duration*interval '1 minute') AT TIME ZONE 'UTC' FROM demo_entries WHERE status='done';
 INSERT INTO notifications(user_id,title,message,is_read,created_at,event_key)
 SELECT e.client_id,CASE WHEN e.status='done' THEN 'Wizyta zakończona' ELSE 'Rezerwacja wizyty' END,CASE WHEN e.status='done' THEN 'Dziękujemy za wizytę w ' ELSE 'Zarezerwowano wizytę w ' END||i.name||'.',e.status='done',LEAST(e.start_utc+e.duration*interval '1 minute',now() AT TIME ZONE 'UTC'),'demo-v2:'||e.id FROM demo_entries e JOIN demo_inst i ON i.id=e.institution_id;
 -- Historical summaries derived from the generated visits.
-INSERT INTO employee_statistics(employee_id,statistics_date,clients_served,average_visit_time,total_work_time,idle_time)
-SELECT employee_id,queue_date,count(*)::int,round(avg(duration))::int,sum(duration)::int,0 FROM demo_entries WHERE status='done' GROUP BY employee_id,queue_date;
 INSERT INTO daily_reports(institution_id,report_date,total_visits,done_visits,average_visit_time,finalized)
 SELECT institution_id,queue_date,count(*)::int,count(*)::int,round(avg(duration))::int,true FROM demo_entries WHERE status='done' GROUP BY institution_id,queue_date;
 SELECT 'new institutions' AS item,count(*) FROM demo_inst UNION ALL SELECT 'new services',count(*) FROM demo_services UNION ALL SELECT 'new accounts',count(*) FROM demo_users UNION ALL SELECT 'completed visits',count(*) FROM demo_entries WHERE status='done' UNION ALL SELECT 'future queue entries',count(*) FROM demo_entries WHERE status='waiting';

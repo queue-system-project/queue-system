@@ -22,7 +22,6 @@ class Visit(Base):
     service_id = Column(PG_UUID(as_uuid=True))
 
     planned_start = Column(DateTime)
-    planned_end = Column(DateTime)
     actual_start = Column(DateTime)
     actual_end = Column(DateTime)
 

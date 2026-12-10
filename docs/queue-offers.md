@@ -79,7 +79,7 @@ dane osobowe kolejki nie są rozsyłane publicznie.
   obecność ekranu nie oznacza gotowej integracji.
 - Nowa tabela queue_offer_windows przechowuje wolne miejsce i zwycięzcę;
   queue_offers przechowuje historię kolejnych ofert indywidualnych.
-  Stare nieużywane urgent_offers/last_minute_offers nie są usuwane ani nadpisywane.
+  Stare nieużywane urgent_offers/last_minute_offers usuwa migracja `016_drop_unused_tables.sql`.
 - Priorytet znajduje się w queue_entries.priority_at. Pozycja, HTTP i WebSocket
   korzystają z tego samego porządku. Wpisy in_service są zawsze przed oczekującymi.
 

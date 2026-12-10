@@ -136,12 +136,12 @@ ON CONFLICT (institution_id, day) DO NOTHING;
 -- 9. SETTINGS
 -- ---------------------------------------------------------------------------
 INSERT INTO system_settings
-(id, institution_id, default_visit_duration, confirmation_time_minutes,
+(id, institution_id, confirmation_time_minutes,
  client_response_minutes, urgent_offer_5_enabled, urgent_offer_10_enabled,
- urgent_offer_15_enabled, max_queue_length)
+ urgent_offer_15_enabled)
 VALUES
-('54000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000001',30,20,2,TRUE,TRUE,TRUE,30),
-('54000000-0000-0000-0000-000000000002','30000000-0000-0000-0000-000000000002',20,20,2,TRUE,TRUE,FALSE,40)
+('54000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000001',20,2,TRUE,TRUE,TRUE),
+('54000000-0000-0000-0000-000000000002','30000000-0000-0000-0000-000000000002',20,2,TRUE,TRUE,FALSE)
 ON CONFLICT (id) DO NOTHING;
 
 -- ---------------------------------------------------------------------------
@@ -193,11 +193,11 @@ VALUES
 ON CONFLICT (id) DO NOTHING;
 
 -- ---------------------------------------------------------------------------
--- 12. VISITS + HISTORY
+-- 12. VISITS
 -- ---------------------------------------------------------------------------
 INSERT INTO visits
 (id, queue_entry_id, client_id, employee_id, service_id,
- planned_start, planned_end, actual_start, actual_end,
+ planned_start, actual_start, actual_end,
  standard_duration, actual_duration, delay_duration, status)
 VALUES
 ('80000000-0000-0000-0000-000000000001',
@@ -205,58 +205,9 @@ VALUES
  '10000000-0000-0000-0000-000000000005',
  '40000000-0000-0000-0000-000000000001',
  '50000000-0000-0000-0000-000000000001',
- '2026-10-01 11:00:00','2026-10-01 11:30:00',
+ '2026-10-01 11:00:00',
  '2026-10-01 11:02:00','2026-10-01 11:28:00',
  30,26,2,'done')
-ON CONFLICT (id) DO NOTHING;
-
-INSERT INTO visit_history
-(id, visit_id, old_status, new_status, changed_by, note)
-VALUES
-('81000000-0000-0000-0000-000000000001',
- '80000000-0000-0000-0000-000000000001',
- 'in_service','done','10000000-0000-0000-0000-000000000002',
- 'Visit completed successfully.')
-ON CONFLICT (id) DO NOTHING;
-
--- ---------------------------------------------------------------------------
--- 13. QUEUE LOGS
--- ---------------------------------------------------------------------------
-INSERT INTO queue_logs
-(id, queue_entry_id, old_status, new_status, old_position, new_position,
- old_eta, new_eta, changed_by)
-VALUES
-('82000000-0000-0000-0000-000000000001',
- '70000000-0000-0000-0000-000000000001',
- 'waiting','confirmed',1,1,15,10,
- '10000000-0000-0000-0000-000000000004'),
-('82000000-0000-0000-0000-000000000002',
- '70000000-0000-0000-0000-000000000003',
- 'in_service','done',2,NULL,0,0,
- '10000000-0000-0000-0000-000000000002')
-ON CONFLICT (id) DO NOTHING;
-
--- ---------------------------------------------------------------------------
--- 14. URGENT / LAST-MINUTE OFFERS
--- ---------------------------------------------------------------------------
-INSERT INTO urgent_offers
-(id, queue_entry_id, offered_time, option_type, status, response_deadline)
-VALUES
-('83000000-0000-0000-0000-000000000001',
- '70000000-0000-0000-0000-000000000002',
- '2026-10-05 09:35:00','plus_5','pending','2026-10-05 09:37:00')
-ON CONFLICT (id) DO NOTHING;
-
-INSERT INTO last_minute_offers
-(id, institution_id, service_id, employee_id, available_from, available_until,
- taken_by, status)
-VALUES
-('84000000-0000-0000-0000-000000000001',
- '30000000-0000-0000-0000-000000000001',
- '50000000-0000-0000-0000-000000000001',
- '40000000-0000-0000-0000-000000000001',
- '2026-10-05 12:00:00','2026-10-05 12:30:00',
- NULL,'active')
 ON CONFLICT (id) DO NOTHING;
 
 -- ---------------------------------------------------------------------------
@@ -292,18 +243,6 @@ VALUES
  '{"note":"demo daily report"}'::json)
 ON CONFLICT (id) DO NOTHING;
 
-INSERT INTO employee_statistics
-(id, employee_id, statistics_date, clients_served, average_visit_time,
- total_work_time, idle_time)
-VALUES
-('87000000-0000-0000-0000-000000000001',
- '40000000-0000-0000-0000-000000000001',
- '2026-10-01',6,27,420,35),
-('87000000-0000-0000-0000-000000000002',
- '40000000-0000-0000-0000-000000000002',
- '2026-10-01',5,16,360,25)
-ON CONFLICT (id) DO NOTHING;
-
 -- ---------------------------------------------------------------------------
 -- 17. AUTH / SESSION DEMO RECORDS
 -- ---------------------------------------------------------------------------
@@ -317,14 +256,6 @@ VALUES
  '2026-10-02 14:00:00',
  0)
 ON CONFLICT (user_id, purpose) DO NOTHING;
-
-INSERT INTO password_resets
-(id, user_id, verification_code, expires_at, used)
-VALUES
-('88000000-0000-0000-0000-000000000001',
- '10000000-0000-0000-0000-000000000005',
- '1234','2026-10-02 15:00:00',TRUE)
-ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO refresh_tokens
 (id, user_id, token, expires_at)
@@ -342,29 +273,6 @@ VALUES
  '10000000-0000-0000-0000-000000000004',
  'ios',
  'ExponentPushToken[DEMO-QAST-CLIENT]')
-ON CONFLICT (id) DO NOTHING;
-
-INSERT INTO user_sessions
-(id, user_id, device_info, ip_address, is_active, expires_at)
-VALUES
-('8b000000-0000-0000-0000-000000000001',
- '10000000-0000-0000-0000-000000000004',
- 'iPhone - Expo demo',
- '127.0.0.1',
- TRUE,
- '2026-10-09 14:00:00')
-ON CONFLICT (id) DO NOTHING;
-
--- ---------------------------------------------------------------------------
--- 18. MEDIA
--- ---------------------------------------------------------------------------
-INSERT INTO media_files
-(id, user_id, file_url, file_type)
-VALUES
-('8c000000-0000-0000-0000-000000000001',
- '10000000-0000-0000-0000-000000000004',
- 'https://example.com/profiles/client-demo.jpg',
- 'profile_image')
 ON CONFLICT (id) DO NOTHING;
 
 -- ---------------------------------------------------------------------------
