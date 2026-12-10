@@ -85,7 +85,7 @@ function AdminOfferSettingsScreen({ panel, navigation, route }) {
                         />
                     </View>
                 ) : offerKey === "lastChance" ? (
-                    <Text style={styles.fieldLabel}>Oferta last-minute dotyczy najbliższego wolnego miejsca. Czas odpowiedzi jest wspólny dla wszystkich potwierdzeń.</Text>
+                    <Text style={styles.fieldLabel}>{t.offerLastMinuteNote}</Text>
                 ) : (
                     <>
                         <View style={styles.inlineFieldRow}>
@@ -122,7 +122,7 @@ function AdminOfferSettingsScreen({ panel, navigation, route }) {
                 )}
 
                 <View style={styles.inlineFieldRow}>
-                    <Text style={styles.inlineFieldLabel}>{t.offerResponseTime} (wspólny)</Text>
+                    <Text style={styles.inlineFieldLabel}>{t.offerResponseTime} {t.offerResponseTimeShared}</Text>
                     <AdminSelect
                         compact
                         value={responseMinutes}

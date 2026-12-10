@@ -62,7 +62,7 @@ function AdminEditInstitutionScreen({ panel, navigation, route }) {
             return;
         }
 
-        try { validateIntervals(intervals); } catch (error) { showMessage(error.message, "error"); return; }
+        try { validateIntervals(intervals, t); } catch (error) { showMessage(error.message, "error"); return; }
 
         const updated = {
             ...institution,
@@ -83,7 +83,7 @@ function AdminEditInstitutionScreen({ panel, navigation, route }) {
             await adminApi.saveSchedule(institution.id, { ...institution.schedule, enabled: calendarEnabled, intervals,
                 holidays: institution.schedule.holidays.map(({ holiday_date, description }) => ({ holiday_date, description })) });
             try { await adminApi.saveInstitution(institution.id, updated); }
-            catch (error) { throw new Error(`Grafik zapisano, ale dane instytucji nie zostały zapisane: ${error.message}`); }
+            catch (error) { throw new Error(`${t.institutionDataNotSaved}${error.message}`); }
             showMessage(t.editInstitutionSaved, "success");
             navigation.goBack();
         });
@@ -166,7 +166,7 @@ function AdminEditInstitutionScreen({ panel, navigation, route }) {
                 <Text style={[styles.fieldLabel, styles.editHoursTitle]}>{t.openingHours}</Text>
 
                 {/* Włączenie kalendarza powoduje kontrolę terminów przez backend. */}
-                <Text style={styles.fieldLabel}>Uwzględniaj grafik i dni wolne</Text>
+                <Text style={styles.fieldLabel}>{t.institutionCalendarEnabled}</Text>
                 <Switch value={calendarEnabled} onValueChange={setCalendarEnabled} />
                 <WorkingIntervalsEditor value={intervals} onChange={setIntervals} />
 

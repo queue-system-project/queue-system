@@ -28,6 +28,12 @@ export const deleteEmployee = id => request(`/api/employees/${id}`, "DELETE");
 export const saveEmployee = (id, values) => request(`/api/employees/${id}`, "PUT", {
     employee_status: values.employee_status, service_ids: values.service_ids, room: values.room,
 });
+// Nowy pracownik to istniejące konto: najpierw wyszukanie po dokładnym e-mailu, potem przypisanie.
+export const findUserByEmail = (institutionId, email) =>
+    request(`/api/institutions/${institutionId}/user-lookup?email=${encodeURIComponent(email)}`);
+export const createEmployee = (institutionId, values) => request("/api/employees", "POST", {
+    user_id: values.user_id, institution_id: institutionId, service_ids: values.service_ids, room: values.room,
+});
 export const saveEmployeeHours = (id, intervals) => request(`/api/employees/${id}/working-hours`, "PUT", { intervals });
 export const saveEmployeeServices = (id, service_ids) => request(`/api/employees/${id}/services`, "PUT", { service_ids });
 export const saveInstitution = (id, values) => request(`/api/institutions/${id}`, "PATCH",

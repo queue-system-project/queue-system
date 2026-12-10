@@ -12,16 +12,16 @@ export default function WorkingIntervalsEditor({ value, onChange }) {
         <Text style={styles.editDayLabel}>{t[key]}</Text>
         {value.map((row, index) => row.day_of_week !== day ? null : <View key={index} style={styles.editHoursRow}>
             {["start_time", "end_time"].map(field => <View key={field} style={[styles.field, { flex: 1 }]}>
-                <TextInput accessibilityLabel={`${t[key]} ${field === "start_time" ? "od" : "do"}`}
+                <TextInput accessibilityLabel={`${t[key]} ${field === "start_time" ? t.adminIntervalFrom : t.adminIntervalTo}`}
                     value={row[field]} onChangeText={text => update(index, field, text)}
                     placeholder="HH:MM" maxLength={5} style={styles.fieldText} />
             </View>)}
-            <TouchableOpacity accessibilityLabel="Usuń przedział" onPress={() => onChange(value.filter((_, i) => i !== index))}>
+            <TouchableOpacity accessibilityLabel={t.adminRemoveInterval} onPress={() => onChange(value.filter((_, i) => i !== index))}>
                 <Text style={{ color: "#F88", padding: 12 }}>×</Text>
             </TouchableOpacity>
         </View>)}
         <TouchableOpacity onPress={() => onChange([...value, { day_of_week: day, start_time: "09:00", end_time: "17:00" }])}>
-            <Text style={{ color: "#AAAFFF", paddingVertical: 8 }}>+ Dodaj przedział</Text>
+            <Text style={{ color: "#AAAFFF", paddingVertical: 8 }}>{t.adminAddInterval}</Text>
         </TouchableOpacity>
     </View>);
 }

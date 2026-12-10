@@ -276,6 +276,30 @@ async def institution_history(institution_id: UUID, day: date | None = None,
                              .limit(limit).offset(offset))).all()
 
 
+class UserLookupResponse(BaseModel):
+    id: UUID
+    email: str | None = None
+    first_name: str | None = None
+    last_name: str | None = None
+    already_employee: bool
+
+
+@router.get("/institutions/{institution_id}/user-lookup", response_model=UserLookupResponse)
+async def lookup_user_by_email(institution_id: UUID, email: str = Query(min_length=3, max_length=60),
+                               user=Depends(get_current_user), db=Depends(get_db)):
+    # Tylko dokładny adres i tylko dla administratora instytucji: pozwala dodać istniejące konto
+    # jako pracownika, ale nie daje przeglądać listy użytkowników.
+    await require_admin(db, user, institution_id)
+    account = await db.scalar(select(User).where(func.lower(User.email) == email.strip().lower(),
+                                                 User.is_active.is_(True)))
+    if account is None:
+        raise HTTPException(404, "User not found")
+    membership = await db.scalar(select(Employee.id).where(Employee.user_id == account.id,
+                                                           Employee.institution_id == institution_id).limit(1))
+    return UserLookupResponse(id=account.id, email=account.email, first_name=account.first_name,
+                              last_name=account.last_name, already_employee=membership is not None)
+
+
 class QueueLengthPoint(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     service_id: UUID

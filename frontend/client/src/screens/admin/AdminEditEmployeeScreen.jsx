@@ -17,10 +17,6 @@ import { useMessage } from "../../context/MessageContext";
 import { isValidEmail } from "../../constants/admin/adminFormOptions";
 import { adminScreensStyles as styles } from "../../styles/admin/adminScreensStyle";
 
-// Specjalne wartości w polach godzin; ustawienie jednej ustawia oba pola dnia.
-
-
-
 const EMPTY_EMPLOYEE = {
     title: "",
     first_name: "",
@@ -34,26 +30,26 @@ const EMPTY_EMPLOYEE = {
     holidays: [],
 };
 
-
-
 function AdminEditEmployeeScreen({ panel, navigation, route }) {
     const { t } = useLanguage();
     const { showMessage } = useMessage();
     const mutate = useAdminMutation();
 
-    // mode "create": ten sam formularz służy do tworzenia nowego pracownika.
+    // mode "create": pracownikiem zostaje istniejące konto wyszukane po e-mailu (bez zaproszeń).
     const isCreate = route?.params?.mode === "create";
     const employee = isCreate
         ? EMPTY_EMPLOYEE
         : panel.employees.find(row => row.id === route?.params?.employee?.id) ?? route?.params?.employee ?? {};
 
-    const [firstName, setFirstName] = useState(employee.first_name ?? "");
-    const [lastName, setLastName] = useState(employee.last_name ?? "");
-    const [email, setEmail] = useState(employee.email ?? "");
+    const [lookupEmail, setLookupEmail] = useState("");
+    const [account, setAccount] = useState(null);
     const [room, setRoom] = useState(employee.room ?? null);
     const [serviceIds, setServiceIds] = useState(employee.service_ids ?? []);
     const [intervals, setIntervals] = useState(() => normalizeIntervals(employee.working_hours ?? []));
     const [inheritHours, setInheritHours] = useState(Boolean(employee.inherits_institution));
+
+    // Dane konta zmienia jego właściciel, więc pola imienia i e-maila są tylko do odczytu.
+    const person = isCreate ? account ?? {} : employee;
 
     const serviceOptions = panel.services
         .filter(service => !serviceIds.includes(service.id))
@@ -61,37 +57,51 @@ function AdminEditEmployeeScreen({ panel, navigation, route }) {
 
     const selectedServices = panel.services.filter(service => serviceIds.includes(service.id));
 
-    const handleSave = () => {
-        if (!firstName.trim() || !lastName.trim()) {
-            showMessage(t.editEmployeeMissingName, "error");
-            return;
-        }
-
-        if (email.trim() && !isValidEmail(email.trim())) {
+    const handleLookup = async () => {
+        const value = lookupEmail.trim();
+        if (!isValidEmail(value)) {
             showMessage(t.invalidEmailAddress, "error");
             return;
         }
+        try {
+            const found = await adminApi.findUserByEmail(panel.institution.id, value);
+            setAccount(found);
+            if (found.already_employee) showMessage(t.employeeAlreadyAssigned, "error");
+        } catch (error) {
+            setAccount(null);
+            showMessage(error.message === "User not found" ? t.employeeLookupNotFound : error.message, "error");
+        }
+    };
 
-        try { validateIntervals(intervals); } catch (error) { showMessage(error.message, "error"); return; }
+    const handleSave = () => {
+        if (isCreate && !account) {
+            showMessage(t.employeeLookupRequired, "error");
+            return;
+        }
+        if (isCreate && account.already_employee) {
+            showMessage(t.employeeAlreadyAssigned, "error");
+            return;
+        }
+        if (!inheritHours && !intervals.length) {
+            showMessage(t.employeeNoHours, "error");
+            return;
+        }
+        try { validateIntervals(intervals, t); } catch (error) { showMessage(error.message, "error"); return; }
 
-        const updated = {
-            ...employee,
-            first_name: firstName.trim(),
-            last_name: lastName.trim(),
-            email: email.trim(),
-            room,
-            service_ids: serviceIds,
-            working_hours: intervals,
-
-        };
+        const values = { ...employee, room, service_ids: serviceIds };
 
         mutate(async () => {
-            if (isCreate) throw new Error("Dodawanie konta wymaga wyboru sposobu rejestracji lub zaproszenia.");
-            if (!inheritHours && !intervals.length) throw new Error("Dodaj przedział pracy albo wybierz dziedziczenie grafiku instytucji.");
-            await adminApi.saveEmployeeHours(employee.id, inheritHours ? [] : intervals);
-            try { await adminApi.saveEmployee(employee.id, updated); }
-            catch (error) { throw new Error(`Grafik zapisano, ale przypisanie nie zostało zapisane: ${error.message}`); }
-            showMessage(t.editEmployeeSaved, "success");
+            if (isCreate) {
+                const created = await adminApi.createEmployee(panel.institution.id, { ...values, user_id: account.id });
+                // Pusty grafik oznacza dziedziczenie godzin instytucji, więc zapis jest potrzebny tylko dla własnych godzin.
+                if (!inheritHours) await adminApi.saveEmployeeHours(created.id, intervals);
+                showMessage(t.createEmployeeSaved, "success");
+            } else {
+                await adminApi.saveEmployeeHours(employee.id, inheritHours ? [] : intervals);
+                try { await adminApi.saveEmployee(employee.id, values); }
+                catch (error) { throw new Error(`${t.employeeAssignmentNotSaved}${error.message}`); }
+                showMessage(t.editEmployeeSaved, "success");
+            }
             navigation.goBack();
         });
     };
@@ -112,7 +122,7 @@ function AdminEditEmployeeScreen({ panel, navigation, route }) {
             >
                 {/* AVATAR */}
                 <View style={styles.editAvatarWrapper}>
-                    <EmployeeAvatar employee={employee} size={120}/>
+                    <EmployeeAvatar employee={person} size={120}/>
 
                     {/* TODO: zmiana zdjęcia (wymaga expo-image-picker) */}
                     <View style={styles.editAvatarBadge}>
@@ -120,42 +130,50 @@ function AdminEditEmployeeScreen({ panel, navigation, route }) {
                     </View>
                 </View>
 
-                <Text style={styles.fieldLabel}>Dane konta zmienia jego właściciel. Pusty grafik dziedziczy godziny instytucji.</Text>
+                <Text style={styles.fieldLabel}>{isCreate ? t.employeeLookupHint : t.employeeAccountNote}</Text>
+
+                {isCreate && (
+                    <>
+                        <Text style={styles.fieldLabel}>{t.employeeLookupEmail}</Text>
+                        <View style={[styles.field, { flexDirection: "row", alignItems: "center" }]}>
+                            <TextInput
+                                value={lookupEmail}
+                                onChangeText={text => {
+                                    setLookupEmail(text);
+                                    setAccount(null);
+                                }}
+                                onSubmitEditing={handleLookup}
+                                keyboardType="email-address"
+                                autoCapitalize="none"
+                                placeholder="username@gmail.com"
+                                placeholderTextColor="#858585"
+                                style={[styles.fieldText, { flex: 1 }]}
+                            />
+                            <TouchableOpacity activeOpacity={0.7} onPress={handleLookup} accessibilityRole="button">
+                                <Text style={{ color: "#5657C4", paddingHorizontal: 12 }}>{t.employeeLookupButton}</Text>
+                            </TouchableOpacity>
+                        </View>
+                    </>
+                )}
+
                 <Text style={styles.fieldLabel}>{t.firstName}</Text>
                 <View style={styles.field}>
-                    <TextInput
-                        editable={isCreate}
-                        value={firstName}
-                        onChangeText={setFirstName}
-                        placeholderTextColor="#858585"
-                        style={styles.fieldText}
-                    />
+                    <TextInput editable={false} value={person.first_name ?? ""} style={styles.fieldText}/>
                 </View>
 
                 <Text style={styles.fieldLabel}>{t.lastName}</Text>
                 <View style={styles.field}>
-                    <TextInput
-                        editable={isCreate}
-                        value={lastName}
-                        onChangeText={setLastName}
-                        placeholderTextColor="#858585"
-                        style={styles.fieldText}
-                    />
+                    <TextInput editable={false} value={person.last_name ?? ""} style={styles.fieldText}/>
                 </View>
 
-                <Text style={styles.fieldLabel}>{t.editEmployeeEmail}</Text>
-                <View style={styles.field}>
-                    <TextInput
-                        editable={isCreate}
-                        value={email}
-                        onChangeText={setEmail}
-                        keyboardType="email-address"
-                        autoCapitalize="none"
-                        placeholder="username@gmail.com"
-                        placeholderTextColor="#858585"
-                        style={styles.fieldText}
-                    />
-                </View>
+                {!isCreate && (
+                    <>
+                        <Text style={styles.fieldLabel}>{t.editEmployeeEmail}</Text>
+                        <View style={styles.field}>
+                            <TextInput editable={false} value={employee.email ?? ""} style={styles.fieldText}/>
+                        </View>
+                    </>
+                )}
 
                 <Text style={styles.fieldLabel}>{t.adminRoom}</Text>
                 <View style={styles.field}><TextInput value={room ?? ""} onChangeText={setRoom} maxLength={50} style={styles.fieldText} /></View>
@@ -196,7 +214,7 @@ function AdminEditEmployeeScreen({ panel, navigation, route }) {
                 <Text style={[styles.fieldLabel, styles.editHoursTitle]}>{t.workingHoursTitle}</Text>
 
                 {/* Dziedziczenie jest jawne, zamiast przypadkowo wynikać z wyczyszczenia formularza. */}
-                <Text style={styles.fieldLabel}>Dziedzicz godziny instytucji</Text>
+                <Text style={styles.fieldLabel}>{t.employeeInheritHours}</Text>
                 <Switch value={inheritHours} onValueChange={value => {
                     setInheritHours(value);
                     if (!value && !intervals.length) setIntervals(normalizeIntervals(panel.institution.working_hours));

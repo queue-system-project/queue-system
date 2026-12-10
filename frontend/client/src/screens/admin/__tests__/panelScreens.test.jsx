@@ -55,6 +55,28 @@ test("odrzucony zapis usługi nie pokazuje komunikatu sukcesu", async () => {
     await act(async () => tree.unmount());
 });
 
+test("nowy pracownik to wyszukane po e-mailu istniejące konto", async () => {
+    const Screen = require("../AdminEditEmployeeScreen").default;
+    const Header = require("../../../components/admin/AdminBackHeader").default;
+    const { TextInput, TouchableOpacity } = require("react-native");
+    authorizedRequest.mockReset()
+        .mockResolvedValueOnce({ id: "user-2", first_name: "Ola", last_name: "Nowak", already_employee: false })
+        .mockResolvedValueOnce({ id: "new-employee" })
+        .mockResolvedValue({});
+    const navigation = { goBack: jest.fn() };
+    let tree;
+    await act(async () => { tree = create(<Screen navigation={navigation} route={{ params: { mode: "create" } }} />); });
+    await act(async () => { tree.root.findAllByType(TextInput)[0].props.onChangeText("ola@example.com"); });
+    await act(async () => { tree.root.findAllByType(TouchableOpacity).find(node => node.props.accessibilityRole === "button").props.onPress(); });
+    expect(authorizedRequest).toHaveBeenCalledWith("/api/institutions/institution/user-lookup?email=ola%40example.com");
+    await act(async () => { tree.root.findByType(Header).props.onAction(); });
+    expect(authorizedRequest).toHaveBeenCalledWith("/api/employees", "POST",
+        { user_id: "user-2", institution_id: "institution", service_ids: [], room: null });
+    expect(authorizedRequest).toHaveBeenCalledWith("/api/employees/new-employee/working-hours", "PUT", expect.any(Object));
+    expect(navigation.goBack).toHaveBeenCalled();
+    await act(async () => tree.unmount());
+});
+
 test("zapis godzin instytucji zachowuje dni wolne", async () => {
     const Screen = require("../AdminEditInstitutionScreen").default;
     const Header = require("../../../components/admin/AdminBackHeader").default;

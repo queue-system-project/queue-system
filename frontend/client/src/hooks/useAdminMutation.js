@@ -1,4 +1,5 @@
 import { useRef } from "react";
+import { useLanguage } from "../context/LanguageContext";
 import { useMessage } from "../context/MessageContext";
 import { refreshAdminPanel } from "../store/adminPanelStore";
 
@@ -6,6 +7,7 @@ import { refreshAdminPanel } from "../store/adminPanelStore";
 export function useAdminMutation() {
     const pending = useRef(false);
     const { showMessage } = useMessage();
+    const { t } = useLanguage();
     return async action => {
         if (pending.current) return;
         pending.current = true;
@@ -15,7 +17,7 @@ export function useAdminMutation() {
             showMessage(error.message, "error");
         } finally {
             try { await refreshAdminPanel(); }
-            catch (error) { showMessage(`Nie udało się odświeżyć danych: ${error.message}`, "error"); }
+            catch (error) { showMessage(`${t.adminRefreshFailed}${error.message}`, "error"); }
             pending.current = false;
         }
     };
