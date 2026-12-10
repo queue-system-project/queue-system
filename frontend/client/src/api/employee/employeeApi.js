@@ -35,6 +35,12 @@ export const getServiceQueue = serviceId =>
 export const getQueueHistory = (institutionId, day) =>
     authorizedRequest(`/api/institutions/${institutionId}/queue-history?day=${day}&limit=100`);
 
+// Historia długości kolejki usługi z danego dnia (domyślnie dziś), chronologicznie.
+export const getQueueLengthHistory = (institutionId, serviceId, day) =>
+    authorizedRequest(
+        `/api/institutions/${institutionId}/queue-length-history?service_id=${serviceId}${day ? `&day=${day}` : ""}`
+    );
+
 // Profil klienta: pracownik dostaje go tylko dla klienta, którego właśnie obsługuje.
 export const getClient = clientId =>
     authorizedRequest(`/api/users/${clientId}`);

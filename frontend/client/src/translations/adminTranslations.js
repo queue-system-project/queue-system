@@ -54,6 +54,8 @@ export const adminTranslations = {
 
         institutionDetailsTitle: "Institution Details",
         queueLoad: "Queue Load",
+        queueLengthHistory: "Queue Length Today",
+        queueLengthHistoryEmpty: "No queue changes today yet",
         delayTime: "Delay Time",
         inService: "In Service",
         waitingLabel: "Waiting",
@@ -228,6 +230,8 @@ export const adminTranslations = {
 
         institutionDetailsTitle: "Szczegóły instytucji",
         queueLoad: "Obciążenie kolejki",
+        queueLengthHistory: "Długość kolejki dzisiaj",
+        queueLengthHistoryEmpty: "Dziś nie było jeszcze zmian w kolejce",
         delayTime: "Opóźnienie",
         inService: "W obsłudze",
         waitingLabel: "Oczekujący",

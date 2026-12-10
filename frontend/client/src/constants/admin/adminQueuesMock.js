@@ -2,6 +2,17 @@
 // employee.id = id z adminEmployeesMock.
 // spots = wolne miejsca, queue = obciążenie kolejki, delay = opóźnienie w minutach.
 // Docelowo zastąpić odpowiedzią z API, zachowując ten sam kształt obiektów.
+// lengthHistory ma kształt odpowiedzi GET /api/institutions/{id}/queue-length-history
+// i jest używane tylko, gdy kolejka nie ma prawdziwych service.id i service.institution_id.
+
+const mockLengthHistory = [
+    [7, 2], [7, 4], [8, 6], [8, 9], [9, 12], [9, 10], [10, 8], [11, 11], [12, 7], [13, 5], [14, 3],
+].map(([hourUtc, queue_length], index) => ({
+    service_id: null,
+    queue_date: "2026-12-10",
+    queue_length,
+    recorded_at: `2026-12-10T${String(hourUtc).padStart(2, "0")}:${String(index * 5).padStart(2, "0")}:00`,
+}));
 
 export const adminQueuesMock = [
     {
@@ -14,6 +25,7 @@ export const adminQueuesMock = [
         spots: 10,
         queue: 10,
         delay: 5,
+        lengthHistory: mockLengthHistory,
         stats: {
             inService: 1,
             waiting: 10,
@@ -40,6 +52,7 @@ export const adminQueuesMock = [
         spots: 10,
         queue: 5,
         delay: 0,
+        lengthHistory: mockLengthHistory,
         stats: {
             inService: 1,
             waiting: 4,
@@ -66,6 +79,7 @@ export const adminQueuesMock = [
         spots: 18,
         queue: 4,
         delay: 0,
+        lengthHistory: mockLengthHistory,
         stats: {
             inService: 1,
             waiting: 3,
