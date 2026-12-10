@@ -3,18 +3,42 @@ from typing import Literal
 from pydantic import field_validator
 from pydantic import BaseModel, EmailStr, Field
 from uuid import UUID
+from pydantic import BaseModel
 
 class RegisterRequest(BaseModel):
     email: Optional[EmailStr] = None
     phone: Optional[str] = Field(default=None, max_length=20)
     password: str = Field(min_length=6, max_length=60)
     accept_terms: bool
+    # Przy dwóch kontaktach wybór kanału należy do użytkownika.
+    verification_channel: Optional[Literal["email", "sms"]] = None
+
+    @field_validator("phone", mode="before")
+    @classmethod
+    def strip_phone(cls, value):
+        if isinstance(value, str):
+            value = value.strip()
+            return value or None
+        return value
+
+    @field_validator("phone")
+    @classmethod
+    def validate_phone(cls, value):
+        import re
+        if value is not None and not re.fullmatch(r"\+[1-9][0-9]{7,14}", value):
+            raise ValueError("Use an international phone number in E.164 format")
+        return value
+
+
+class ContactVerificationRequest(BaseModel):
+    # Potwierdzamy tylko kontakt już zapisany na zalogowanym koncie.
+    channel: Literal["email", "sms"]
 
 
 class RegisterResponse(BaseModel):
+    # Kod trafia wyłącznie do wybranego kanału, nigdy do odpowiedzi API.
     message: str
     user_id: str
-    verification_code: str
 
 
 class LoginRequest(BaseModel):
@@ -37,13 +61,14 @@ class ForgotPasswordRequest(BaseModel):
 
 
 class ForgotPasswordResponse(BaseModel):
+    # Odpowiedź nie ujawnia kodu ani istnienia konta.
     message: str
-    verification_code: str
 
 
 class VerifyRequest(BaseModel):
     login: str
-    code: str
+    # Cztery cyfry zgodnie z kontraktem; typ tekstowy zachowuje zera na początku.
+    code: str = Field(pattern=r"^[0-9]{4}$")
 
 
 class VerifyResponse(BaseModel):
@@ -53,7 +78,8 @@ class VerifyResponse(BaseModel):
 
 class VerifyResetCodeRequest(BaseModel):
     login: str
-    code: str
+    # Cztery cyfry zgodnie z kontraktem; typ tekstowy zachowuje zera na początku.
+    code: str = Field(pattern=r"^[0-9]{4}$")
 
 
 class VerifyResetCodeResponse(BaseModel):
@@ -62,7 +88,8 @@ class VerifyResetCodeResponse(BaseModel):
 
 class ResetPasswordRequest(BaseModel):
     login: str
-    verification_code: str
+    # Taka sama walidacja kodu jak przy jego wcześniejszym sprawdzeniu.
+    verification_code: str = Field(pattern=r"^[0-9]{4}$")
     new_password: str = Field(min_length=6, max_length=60)
 
 class ResetPasswordResponse(BaseModel):
@@ -106,3 +133,18 @@ class UserUpdateResponse(BaseModel):
 
 class RefreshTokenRequest(BaseModel):
  refresh_token: str = Field(min_length=32, max_length=512)
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str
+    new_password: str
+
+class ChangePasswordResponse(BaseModel):
+    message: str
+# Schematy zdjęcia pozostają niezależne od nowych schematów weryfikacji kontaktów.
+class UpdateProfileImageRequest(BaseModel):
+    profile_image: str = Field(max_length=700000)
+
+
+class UpdateProfileImageResponse(BaseModel):
+    message: str
+    profile_image: str
