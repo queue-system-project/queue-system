@@ -1,3 +1,4 @@
+import { recentHours } from "../../utils/legacySchedule";
 // Wykres pokazuje rozpoczęcia wizyt, zgodnie z kontraktem analityki.
 import React from "react";
 import { ScrollView, Text, TouchableOpacity, View } from "react-native";
@@ -144,7 +145,7 @@ export default function EmployeeHomeScreen({ navigation }) {
                 {/* QUEUE LOAD */}
                 <Text style={[styles.homeSectionTitle, { marginTop: 10 }]}>{t.visitsByHour}</Text>
                 {hourlyLoad.length > 0 ? (
-                    <ScrollView horizontal><View style={{ width: 1152 }}><QueueLoadChart data={hourlyLoad}/></View></ScrollView>
+                    <QueueLoadChart data={recentHours(hourlyLoad)}/>
                 ) : (
                     <View style={styles.emptyBox}>
                         <Text style={styles.emptyText}>{t.noQueueLoadToday}</Text>

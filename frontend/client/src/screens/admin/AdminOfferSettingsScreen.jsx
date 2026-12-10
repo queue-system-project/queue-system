@@ -35,7 +35,7 @@ function AdminOfferSettingsScreen({ panel, navigation, route }) {
     // Czas odpowiedzi jest wspólny; last-minute nie ma konfigurowalnego przesunięcia.
     const settings = { trigger_minutes: panel.settings.confirmation_time_minutes,
         response_minutes: panel.settings.client_response_minutes,
-        offsets: [5, 10, 15].filter(value => panel.settings[`urgent_offer_${value}_enabled`]) };
+        offsets: offerKey === "lastChance" ? [0] : [5, 10, 15].filter(value => panel.settings[`urgent_offer_${value}_enabled`]) };
     const hasTrigger = offerKey === "arrivalConfirmation";
 
     const [triggerMinutes, setTriggerMinutes] = useState(settings.trigger_minutes ?? 20);
@@ -47,13 +47,16 @@ function AdminOfferSettingsScreen({ panel, navigation, route }) {
         label: `${value} ${t.offerMinBefore}`,
     }));
 
-    const offsetOptions = OFFSET_OPTIONS
-        .filter(value => value > 0 && !offsets.includes(value))
+    const offsetOptions = [0, ...OFFSET_OPTIONS]
+        .filter(value => !offsets.includes(value))
         .map(value => ({ value, label: formatOffset(value, t) }));
 
     const responseOptions = RESPONSE_OPTIONS.map(value => ({ value, label: `${value}:00` }));
 
     const handleSave = () => mutate(async () => {
+        // Dawne kontrolki pozostają widoczne, lecz nie zapisują nieistniejących ustawień.
+        if (offerKey === "lastChance" && (offsets.length !== 1 || offsets[0] !== 0)) throw new Error("Last-minute nie ma konfigurowalnych przesunięć. Pozostaw opcję teraz.");
+        if (offerKey === "spotAvailable" && offsets.includes(0)) throw new Error("Oferty urgent obsługują przesunięcia 5, 10 i 15 minut.");
         const updated = { ...panel.settings, client_response_minutes: responseMinutes };
         if (hasTrigger) updated.confirmation_time_minutes = triggerMinutes;
         if (offerKey === "spotAvailable") [5, 10, 15].forEach(value => {
@@ -84,8 +87,6 @@ function AdminOfferSettingsScreen({ panel, navigation, route }) {
                             onChange={setTriggerMinutes}
                         />
                     </View>
-                ) : offerKey === "lastChance" ? (
-                    <Text style={styles.fieldLabel}>Oferta last-minute dotyczy najbliższego wolnego miejsca. Czas odpowiedzi jest wspólny dla wszystkich potwierdzeń.</Text>
                 ) : (
                     <>
                         <View style={styles.inlineFieldRow}>
@@ -122,7 +123,7 @@ function AdminOfferSettingsScreen({ panel, navigation, route }) {
                 )}
 
                 <View style={styles.inlineFieldRow}>
-                    <Text style={styles.inlineFieldLabel}>{t.offerResponseTime} (wspólny)</Text>
+                    <Text style={styles.inlineFieldLabel}>{t.offerResponseTime}</Text>
                     <AdminSelect
                         compact
                         value={responseMinutes}

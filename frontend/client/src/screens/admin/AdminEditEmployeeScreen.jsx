@@ -1,11 +1,11 @@
-import WorkingIntervalsEditor from "../../components/admin/WorkingIntervalsEditor";
-import { normalizeIntervals, validateIntervals } from "../../utils/adminSchedule";
+// Zachowano układ formularza zespołu; walidacja chroni dane niewidoczne w uproszczonym widoku.
+import { saveLegacyDays } from "../../utils/legacySchedule";
 import * as adminApi from "../../api/admin/adminApi";
 import { useAdminMutation } from "../../hooks/useAdminMutation";
 // Ekran odczytuje dane wybranej instytucji z API, zamiast modyfikować makiety.
 import { withAdminPanel } from "../../components/admin/withAdminPanel";
 import React, { useState } from "react";
-import { ScrollView, Switch, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { ScrollView, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
 import AdminBackHeader from "../../components/admin/AdminBackHeader";
@@ -14,12 +14,28 @@ import EmployeeAvatar from "../../components/admin/EmployeeAvatar";
 
 import { useLanguage } from "../../context/LanguageContext";
 import { useMessage } from "../../context/MessageContext";
-import { isValidEmail } from "../../constants/admin/adminFormOptions";
+import { DAYS, TIMES, isValidEmail } from "../../constants/admin/adminFormOptions";
 import { adminScreensStyles as styles } from "../../styles/admin/adminScreensStyle";
 
 // Specjalne wartości w polach godzin; ustawienie jednej ustawia oba pola dnia.
+const HOLIDAY = "holiday";
+const DAY_OFF = "dayOff";
 
+const buildDays = employee => {
+    const holidays = employee.holidays ?? [];
+    const hoursByDay = new Map(
+        (employee.working_hours ?? []).map(item => [item.day_of_week, item])
+    );
 
+    return DAYS.map((_, index) => {
+        if (holidays.includes(index)) return { from: HOLIDAY, to: HOLIDAY };
+
+        const hours = hoursByDay.get(index);
+        if (!hours) return { from: DAY_OFF, to: DAY_OFF };
+
+        return { from: hours.start_time.slice(0, 5), to: hours.end_time.slice(0, 5) };
+    });
+};
 
 const EMPTY_EMPLOYEE = {
     title: "",
@@ -34,7 +50,7 @@ const EMPTY_EMPLOYEE = {
     holidays: [],
 };
 
-
+const isSpecial = value => value === HOLIDAY || value === DAY_OFF;
 
 function AdminEditEmployeeScreen({ panel, navigation, route }) {
     const { t } = useLanguage();
@@ -52,14 +68,40 @@ function AdminEditEmployeeScreen({ panel, navigation, route }) {
     const [email, setEmail] = useState(employee.email ?? "");
     const [room, setRoom] = useState(employee.room ?? null);
     const [serviceIds, setServiceIds] = useState(employee.service_ids ?? []);
-    const [intervals, setIntervals] = useState(() => normalizeIntervals(employee.working_hours ?? []));
-    const [inheritHours, setInheritHours] = useState(Boolean(employee.inherits_institution));
+    // Wygląd starej formy pozostaje bez zmian; dziedziczony grafik pokazuje faktyczne godziny.
+    const [initialHours] = useState(() => employee.inherits_institution ? panel.institution.working_hours : employee.working_hours ?? []);
+    const [days, setDays] = useState(() => buildDays({ ...employee, working_hours: initialHours }));
+
+    const roomOptions = [...new Set(panel.employees.map(item => item.room).filter(Boolean))]
+        .sort()
+        .map(value => ({ value, label: value }));
 
     const serviceOptions = panel.services
         .filter(service => !serviceIds.includes(service.id))
         .map(service => ({ value: service.id, label: service.name }));
 
     const selectedServices = panel.services.filter(service => serviceIds.includes(service.id));
+
+    const timeOptions = [
+        ...TIMES.map(value => ({ value, label: value })),
+        { value: HOLIDAY, label: t.holiday },
+        { value: DAY_OFF, label: t.dayOff },
+    ];
+
+    const updateDay = (index, field, value) => {
+        setDays(current => current.map((day, dayIndex) => {
+            if (dayIndex !== index) return day;
+
+            if (isSpecial(value)) return { from: value, to: value };
+
+            // Wyjście z urlopu/wolnego: drugie pole dostaje domyślną godzinę.
+            if (isSpecial(day.from) || isSpecial(day.to)) {
+                return { from: "10:00", to: "17:00", [field]: value };
+            }
+
+            return { ...day, [field]: value };
+        }));
+    };
 
     const handleSave = () => {
         if (!firstName.trim() || !lastName.trim()) {
@@ -72,7 +114,9 @@ function AdminEditEmployeeScreen({ panel, navigation, route }) {
             return;
         }
 
-        try { validateIntervals(intervals); } catch (error) { showMessage(error.message, "error"); return; }
+        let intervals;
+        try { intervals = saveLegacyDays(initialHours, (employee.inherits_institution ? panel.institution.working_hours : employee.working_hours ?? []), days, [DAY_OFF, HOLIDAY]); }
+        catch (error) { showMessage(error.message, "error"); return; }
 
         const updated = {
             ...employee,
@@ -86,9 +130,12 @@ function AdminEditEmployeeScreen({ panel, navigation, route }) {
         };
 
         mutate(async () => {
+            // Zachowany formularz nie może pozornie zapisywać danych prywatnego konta.
+            if (!isCreate && (firstName.trim() !== (employee.first_name ?? "") || lastName.trim() !== (employee.last_name ?? "") || email.trim() !== (employee.email ?? ""))) throw new Error("Dane konta zmienia jego właściciel w profilu. Administrator edytuje przypisanie, usługi i grafik.");
             if (isCreate) throw new Error("Dodawanie konta wymaga wyboru sposobu rejestracji lub zaproszenia.");
-            if (!inheritHours && !intervals.length) throw new Error("Dodaj przedział pracy albo wybierz dziedziczenie grafiku instytucji.");
-            await adminApi.saveEmployeeHours(employee.id, inheritHours ? [] : intervals);
+            if (!intervals.length && initialHours.length) throw new Error("Pusty grafik na serwerze oznacza dziedziczenie godzin instytucji, nie całkowitą niedostępność pracownika. Nie zapisano tej zmiany.");
+            const scheduleChanged = JSON.stringify(intervals) !== JSON.stringify(initialHours.map(({ day_of_week, start_time, end_time }) => ({ day_of_week, start_time, end_time })));
+            if (scheduleChanged) await adminApi.saveEmployeeHours(employee.id, intervals);
             try { await adminApi.saveEmployee(employee.id, updated); }
             catch (error) { throw new Error(`Grafik zapisano, ale przypisanie nie zostało zapisane: ${error.message}`); }
             showMessage(t.editEmployeeSaved, "success");
@@ -120,11 +167,9 @@ function AdminEditEmployeeScreen({ panel, navigation, route }) {
                     </View>
                 </View>
 
-                <Text style={styles.fieldLabel}>Dane konta zmienia jego właściciel. Pusty grafik dziedziczy godziny instytucji.</Text>
                 <Text style={styles.fieldLabel}>{t.firstName}</Text>
                 <View style={styles.field}>
                     <TextInput
-                        editable={isCreate}
                         value={firstName}
                         onChangeText={setFirstName}
                         placeholderTextColor="#858585"
@@ -135,7 +180,6 @@ function AdminEditEmployeeScreen({ panel, navigation, route }) {
                 <Text style={styles.fieldLabel}>{t.lastName}</Text>
                 <View style={styles.field}>
                     <TextInput
-                        editable={isCreate}
                         value={lastName}
                         onChangeText={setLastName}
                         placeholderTextColor="#858585"
@@ -146,7 +190,6 @@ function AdminEditEmployeeScreen({ panel, navigation, route }) {
                 <Text style={styles.fieldLabel}>{t.editEmployeeEmail}</Text>
                 <View style={styles.field}>
                     <TextInput
-                        editable={isCreate}
                         value={email}
                         onChangeText={setEmail}
                         keyboardType="email-address"
@@ -158,7 +201,12 @@ function AdminEditEmployeeScreen({ panel, navigation, route }) {
                 </View>
 
                 <Text style={styles.fieldLabel}>{t.adminRoom}</Text>
-                <View style={styles.field}><TextInput value={room ?? ""} onChangeText={setRoom} maxLength={50} style={styles.fieldText} /></View>
+                <AdminSelect
+                    value={room}
+                    options={roomOptions}
+                    placeholder={t.chooseRoom}
+                    onChange={setRoom}
+                />
 
                 {/* SERVICES */}
                 <Text style={styles.fieldLabel}>{t.employeeServices}</Text>
@@ -195,13 +243,29 @@ function AdminEditEmployeeScreen({ panel, navigation, route }) {
                 {/* WORKING HOURS */}
                 <Text style={[styles.fieldLabel, styles.editHoursTitle]}>{t.workingHoursTitle}</Text>
 
-                {/* Dziedziczenie jest jawne, zamiast przypadkowo wynikać z wyczyszczenia formularza. */}
-                <Text style={styles.fieldLabel}>Dziedzicz godziny instytucji</Text>
-                <Switch value={inheritHours} onValueChange={value => {
-                    setInheritHours(value);
-                    if (!value && !intervals.length) setIntervals(normalizeIntervals(panel.institution.working_hours));
-                }} />
-                {!inheritHours && <WorkingIntervalsEditor value={intervals} onChange={setIntervals} />}
+                {days.map((day, index) => (
+                    <View key={DAYS[index]}>
+                        <Text style={styles.editDayLabel}>{t[DAYS[index]]}</Text>
+
+                        <View style={styles.editHoursRow}>
+                            <View style={styles.editHoursCell}>
+                                <AdminSelect
+                                    value={day.from}
+                                    options={timeOptions}
+                                    onChange={value => updateDay(index, "from", value)}
+                                />
+                            </View>
+
+                            <View style={styles.editHoursCell}>
+                                <AdminSelect
+                                    value={day.to}
+                                    options={timeOptions}
+                                    onChange={value => updateDay(index, "to", value)}
+                                />
+                            </View>
+                        </View>
+                    </View>
+                ))}
             </ScrollView>
         </View>
     );

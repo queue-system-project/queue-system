@@ -1,3 +1,4 @@
+import { recentHours } from "../../utils/legacySchedule";
 // Ekran odczytuje dane wybranej instytucji z API, zamiast modyfikować makiety.
 import { withAdminPanel } from "../../components/admin/withAdminPanel";
 import React from "react";
@@ -136,8 +137,7 @@ function AdminHomeScreen({ panel, navigation }) {
                     <Text style={styles.chartTitle}>{t.visitsByHour}</Text>
                     <Text style={styles.chartFilter}>{t.allServices}</Text>
                 </View>
-                {/* Pełne 24 godziny pozostają czytelne na wąskim ekranie. */}
-                <ScrollView horizontal><View style={{ width: 960 }}><AppointmentsLineChart data={dashboard.appointmentsOverTime}/></View></ScrollView>
+                <AppointmentsLineChart data={recentHours(dashboard.appointmentsOverTime)}/>
 
                 {/* EMPLOYEE LOAD */}
                 <View style={styles.chartHeader}>

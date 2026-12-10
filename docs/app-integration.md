@@ -38,11 +38,18 @@ SDK wymaga ponownej kompilacji przed uruchomieniem tej wersji aplikacji.
   Czas pracy bez skonfigurowanego grafiku pozostaje nieokreślony.
   Historyczne obliczenia używają aktualnego grafiku; nie zastępują zapisanych
   raportów okresowych.
-- Edytor godzin zachowuje kilka przedziałów w jednym dniu. Dziedziczenie grafiku
-  instytucji jest wybierane jawnie. Dni wolne nie są usuwane przy zapisie godzin.
+- Wariant z dotychczasowym układem używa dawnych selektorów godzin i gabinetu,
+  bez dodatkowych przełączników. Niezmienione przedziały i dni wolne pozostają
+  zachowane. Próba zmiany dnia zawierającego kilka przedziałów jest odrzucana,
+  ponieważ uproszczony formularz nie pokazuje wszystkich przerw.
+  Dziedziczenie i włączenie kalendarza zachowują ustawienia serwera.
 - Czas odpowiedzi klienta jest wspólnym ustawieniem potwierdzeń i ofert.
   Przesunięcia urgent wynoszą 5, 10 i 15 minut. Last-minute nie otrzymuje
   odrębnych, pozornie zapisywanych przesunięć.
+- Dawne kontrolki ofert i przyciski eksportu pozostają widoczne. Ustawienia
+  nieobsługiwane przez API są odrzucane z komunikatem; eksport nie zgłasza
+  fikcyjnego powodzenia. Wykresy pokazują sześć ostatnich godzin Europe/Warsaw,
+  mieszczących się w pierwotnym układzie bez przewijania poziomego.
 - WebSocket odświeża widoki. Po odmowie autoryzacji klient podejmuje jedną
   próbę odnowienia sesji. Wylogowanie czyści dane paneli, zamyka ich połączenia,
   odłącza urządzenie push i unieważnia sesję serwera.

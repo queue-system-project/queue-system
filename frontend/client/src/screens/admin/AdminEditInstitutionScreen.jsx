@@ -1,11 +1,11 @@
-import WorkingIntervalsEditor from "../../components/admin/WorkingIntervalsEditor";
-import { normalizeIntervals, validateIntervals } from "../../utils/adminSchedule";
+// Zachowano układ formularza zespołu; walidacja chroni dane niewidoczne w uproszczonym widoku.
+import { saveLegacyDays } from "../../utils/legacySchedule";
 import * as adminApi from "../../api/admin/adminApi";
 import { useAdminMutation } from "../../hooks/useAdminMutation";
 // Ekran odczytuje dane wybranej instytucji z API, zamiast modyfikować makiety.
 import { withAdminPanel } from "../../components/admin/withAdminPanel";
 import React, { useState } from "react";
-import { Image, ScrollView, Switch, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { Image, ScrollView, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 
 import AdminBackHeader from "../../components/admin/AdminBackHeader";
@@ -15,13 +15,25 @@ import InstitutionMap from "../../components/InstitutionMap/InstitutionMap";
 import { useLanguage } from "../../context/LanguageContext";
 import { useMessage } from "../../context/MessageContext";
 import {
-    isValidEmail,
+    DAYS, TIMES, isValidEmail,
 } from "../../constants/admin/adminFormOptions";
 import { adminScreensStyles as styles } from "../../styles/admin/adminScreensStyle";
 
 // Specjalna wartość w polach godzin; ustawienie jej ustawia oba pola dnia.
+const CLOSED = "closed";
 
+const buildDays = institution => {
+    const hoursByDay = new Map(
+        (institution.working_hours ?? []).map(item => [item.day_of_week, item])
+    );
 
+    return DAYS.map((_, index) => {
+        const hours = hoursByDay.get(index);
+        if (!hours) return { from: CLOSED, to: CLOSED };
+
+        return { from: hours.start_time.slice(0, 5), to: hours.end_time.slice(0, 5) };
+    });
+};
 
 function AdminEditInstitutionScreen({ panel, navigation, route }) {
     const { t } = useLanguage();
@@ -36,8 +48,8 @@ function AdminEditInstitutionScreen({ panel, navigation, route }) {
     const [description, setDescription] = useState(institution.description ?? "");
     const [phone, setPhone] = useState(institution.phone ?? "");
     const [email, setEmail] = useState(institution.email ?? "");
-    const [intervals, setIntervals] = useState(() => normalizeIntervals(institution.working_hours ?? []));
-    const [calendarEnabled, setCalendarEnabled] = useState(institution.schedule.enabled);
+    const [initialHours] = useState(() => institution.working_hours ?? []);
+    const [days, setDays] = useState(() => buildDays(institution));
     const [location, setLocation] = useState(
         institution.latitude != null && institution.longitude != null
             ? { latitude: institution.latitude, longitude: institution.longitude }
@@ -46,6 +58,28 @@ function AdminEditInstitutionScreen({ panel, navigation, route }) {
 
     const categoryOptions = panel.categories.map(item => ({ value: item.id, label: item.name }));
 
+    const timeOptions = [
+        ...TIMES.map(value => ({ value, label: value })),
+        { value: CLOSED, label: t.closed },
+    ];
+
+    const updateDay = (index, field, value) => {
+        setDays(current => current.map((day, dayIndex) => {
+            if (dayIndex !== index) return day;
+
+            if (value === CLOSED) return { from: CLOSED, to: CLOSED };
+
+            // Otwarcie zamkniętego dnia: drugie pole dostaje domyślną godzinę.
+            if (day.from === CLOSED || day.to === CLOSED) {
+                return { from: "10:00", to: "17:00", [field]: value };
+            }
+
+            return { ...day, [field]: value };
+        }));
+    };
+
+    // TODO: wybór punktu na mapie (np. wyszukanie adresu). Na razie przywraca
+    // poprzednią lokalizację instytucji.
     const handleAddLocation = () => {
         if (institution.latitude == null || institution.longitude == null) return;
         setLocation({ latitude: institution.latitude, longitude: institution.longitude });
@@ -62,7 +96,9 @@ function AdminEditInstitutionScreen({ panel, navigation, route }) {
             return;
         }
 
-        try { validateIntervals(intervals); } catch (error) { showMessage(error.message, "error"); return; }
+        let intervals;
+        try { intervals = saveLegacyDays(initialHours, institution.working_hours, days, [CLOSED]); }
+        catch (error) { showMessage(error.message, "error"); return; }
 
         const updated = {
             ...institution,
@@ -80,7 +116,7 @@ function AdminEditInstitutionScreen({ panel, navigation, route }) {
         mutate(async () => {
             // Najpierw grafik: konflikt z rezerwacją nie zmienia danych kontaktowych.
             // Święta i przełącznik kalendarza pozostają częścią pełnego zapisu grafiku.
-            await adminApi.saveSchedule(institution.id, { ...institution.schedule, enabled: calendarEnabled, intervals,
+            await adminApi.saveSchedule(institution.id, { ...institution.schedule, intervals,
                 holidays: institution.schedule.holidays.map(({ holiday_date, description }) => ({ holiday_date, description })) });
             try { await adminApi.saveInstitution(institution.id, updated); }
             catch (error) { throw new Error(`Grafik zapisano, ale dane instytucji nie zostały zapisane: ${error.message}`); }
@@ -165,10 +201,29 @@ function AdminEditInstitutionScreen({ panel, navigation, route }) {
                 {/* OPENING HOURS */}
                 <Text style={[styles.fieldLabel, styles.editHoursTitle]}>{t.openingHours}</Text>
 
-                {/* Włączenie kalendarza powoduje kontrolę terminów przez backend. */}
-                <Text style={styles.fieldLabel}>Uwzględniaj grafik i dni wolne</Text>
-                <Switch value={calendarEnabled} onValueChange={setCalendarEnabled} />
-                <WorkingIntervalsEditor value={intervals} onChange={setIntervals} />
+                {days.map((day, index) => (
+                    <View key={DAYS[index]}>
+                        <Text style={styles.editDayLabel}>{t[DAYS[index]]}</Text>
+
+                        <View style={styles.editHoursRow}>
+                            <View style={styles.editHoursCell}>
+                                <AdminSelect
+                                    value={day.from}
+                                    options={timeOptions}
+                                    onChange={value => updateDay(index, "from", value)}
+                                />
+                            </View>
+
+                            <View style={styles.editHoursCell}>
+                                <AdminSelect
+                                    value={day.to}
+                                    options={timeOptions}
+                                    onChange={value => updateDay(index, "to", value)}
+                                />
+                            </View>
+                        </View>
+                    </View>
+                ))}
 
                 {/* MAP LOCATION */}
                 <Text style={[styles.fieldLabel, styles.editHoursTitle]}>{t.mapLocation}</Text>

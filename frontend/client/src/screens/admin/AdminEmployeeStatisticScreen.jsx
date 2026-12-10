@@ -1,6 +1,6 @@
 // Statystyki okresowe pochodzą z rzeczywistych wizyt; brak danych nie oznacza zera.
 import React, { useState } from "react";
-import { ScrollView, Text, TouchableOpacity, View } from "react-native";
+import { Alert, ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
 import AdminBackHeader from "../../components/admin/AdminBackHeader";
@@ -65,7 +65,7 @@ function PeriodHeader({ title, label, onPrev, onNext, nextDisabled, showExport =
 
                 {/* TODO: eksport statystyk */}
                 {showExport && (
-                    <TouchableOpacity activeOpacity={0.7}>
+                    <TouchableOpacity activeOpacity={0.7} onPress={() => Alert.alert("Eksport", "Eksport statystyk nie jest jeszcze dostępny.")}>
                         <Ionicons name="download-outline" size={22} color={PURPLE}/>
                     </TouchableOpacity>
                 )}
@@ -199,7 +199,7 @@ export default function AdminEmployeeStatisticScreen({ navigation, route }) {
                     onPrev={() => setWeekStart(addDays(weekStart, -7))}
                     onNext={() => setWeekStart(addDays(weekStart, 7))}
                     nextDisabled={weekStart >= currentWeek}
-                    showExport={false}
+                    showExport={!isOwn}
                 />
                 <StatGrid stats={week ? { ...week, idleMinutes: week.avgIdleMinutes } : null} idleLabel={t.statAvgIdleTime} t={t}/>
 
@@ -250,7 +250,7 @@ export default function AdminEmployeeStatisticScreen({ navigation, route }) {
                     onPrev={() => setMonthStart(new Date(monthStart.getFullYear(), monthStart.getMonth() - 1, 1))}
                     onNext={() => setMonthStart(nextMonth)}
                     nextDisabled={monthStart >= currentMonth}
-                    showExport={false}
+                    showExport={!isOwn}
                 />
                 <StatGrid stats={month ? { ...month, idleMinutes: month.avgIdleMinutes } : null} idleLabel={t.statAvgIdleTime} t={t}/>
             </ScrollView>
