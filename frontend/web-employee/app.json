@@ -1,0 +1,11 @@
+{
+  "expo": {
+    "name": "Qast Employee",
+    "slug": "qast-web-employee",
+    "version": "1.0.0",
+    "platforms": ["web"],
+    "userInterfaceStyle": "light",
+    "web": { "bundler": "metro", "output": "single" },
+    "plugins": ["expo-font", "expo-localization", "expo-asset"]
+  }
+}
