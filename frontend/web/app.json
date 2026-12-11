@@ -1,0 +1,11 @@
+{
+  "expo": {
+    "name": "Qast Admin",
+    "slug": "qast-web-admin",
+    "version": "1.0.0",
+    "platforms": ["web"],
+    "userInterfaceStyle": "light",
+    "web": { "bundler": "metro", "output": "single" },
+    "plugins": ["expo-font", "expo-localization", "expo-asset"]
+  }
+}
