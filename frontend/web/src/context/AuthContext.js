@@ -7,7 +7,8 @@ import { resetAdminPanel } from "../../../client/src/store/adminPanelStore";
 const AuthContext = createContext(null);
 
 // Wersja webowa nie rejestruje powiadomień push; odświeżanie zapewnia WebSocket.
-export function AuthProvider({ children }) {
+// onReset czyści magazyn danych panelu przy zmianie konta (admin lub pracownik).
+export function AuthProvider({ children, onReset = resetAdminPanel }) {
     const [user, setUser] = useState(null);
     const [loading, setLoading] = useState(true);
 
@@ -24,10 +25,10 @@ export function AuthProvider({ children }) {
         })();
     }, []);
 
-    const signIn = account => { resetAdminPanel(); setUser(account); };
+    const signIn = account => { onReset(); setUser(account); };
 
     const signOut = async () => {
-        resetAdminPanel();
+        onReset();
         try { await authorizedRequest("/api/auth/logout", "POST"); }
         catch (error) { console.warn("Nie udało się unieważnić sesji serwera", error.message); }
         await clearAuthData();

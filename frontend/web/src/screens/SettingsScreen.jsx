@@ -93,7 +93,7 @@ function Holiday({ panel }) {
     );
 }
 
-function Password() {
+export function Password() {
     const { t } = useLanguage();
     const { showMessage } = useMessage();
     const [form, setForm] = useState({ current: "", next: "", confirm: "" });
@@ -129,7 +129,7 @@ function Password() {
     );
 }
 
-function Language() {
+export function Language() {
     const { t, language, setLanguage } = useLanguage();
     return (
         <Card title={t.languageTitle}>
@@ -159,16 +159,22 @@ const TABS = [
 ];
 const LINKS = [["institution/new", "settingsCreateService", "plus"], ["employees/new", "webNewEmployee", "users"]];
 
+// Pozycja menu ustawień; color: kolor nieaktywnej pozycji (np. czerwony dla usuwania).
+export function MenuItem({ path, label, icon, on, color = C.black }) {
+    const { t } = useLanguage();
+    return (
+        <Pressable role="link" aria-current={on ? "page" : undefined} onPress={() => go(path)}
+            style={({ hovered }) => ({ minHeight: 46, paddingHorizontal: 14, borderRadius: 14, flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: on ? C.tint : hovered ? C.grey : undefined })}>
+            <Icon name={icon} color={on ? C.purple : color}/><T weight={on ? "SemiBold" : "Medium"} color={on ? C.purple : color}>{t[label]}</T>
+        </Pressable>
+    );
+}
+
 export default function SettingsScreen({ panel, tab }) {
     const { t } = useLanguage();
     const active = TABS.find(([key]) => key === tab) ?? TABS[0];
     const Content = active[3];
-    const item = (path, label, icon, on) => (
-        <Pressable key={path} role="link" aria-current={on ? "page" : undefined} onPress={() => go(path)}
-            style={({ hovered }) => ({ minHeight: 46, paddingHorizontal: 14, borderRadius: 14, flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: on ? C.tint : hovered ? C.grey : undefined })}>
-            <Icon name={icon} color={on ? C.purple : C.black}/><T weight={on ? "SemiBold" : "Medium"} color={on ? C.purple : C.black}>{t[label]}</T>
-        </Pressable>
-    );
+    const item = (path, label, icon, on) => <MenuItem key={path} path={path} label={label} icon={icon} on={on}/>;
     return (
         <>
             <PageHeader title={t.navSettings} sub={t.webSettingsSub}/>

@@ -69,7 +69,7 @@ function Main() {
             </Card>
         </Centered>
     );
-    return <Shell panel={panel} section={route[0] ?? "home"} path={path} error={panel.error ?? refreshError}><Page panel={panel} route={route}/></Shell>;
+    return <Shell institution={panel.institution} date={panel.dashboard.date} roleLabel={t.webAdministrator} section={route[0] ?? "home"} path={path} error={panel.error ?? refreshError}><Page panel={panel} route={route}/></Shell>;
 }
 
 export default function App() {

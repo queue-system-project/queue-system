@@ -13,7 +13,8 @@ const KEY = "app_language";
 
 const deviceLanguage = () => (Localization.getLocales()[0]?.languageCode === "pl" ? "pl" : "en");
 
-export function LanguageProvider({ children }) {
+// extra: dodatkowe tłumaczenia innego panelu; nadpisują teksty domyślne.
+export function LanguageProvider({ children, extra = [] }) {
     const [language, setLanguageState] = useState(deviceLanguage);
 
     useEffect(() => {
@@ -21,7 +22,7 @@ export function LanguageProvider({ children }) {
     }, []);
 
     const setLanguage = value => { setLanguageState(value); AsyncStorage.setItem(KEY, value); };
-    const t = Object.assign({}, ...[authTranslations, homeTranslations, profileTranslations, adminTranslations, webTranslations].map(item => item[language]));
+    const t = Object.assign({}, ...[authTranslations, homeTranslations, profileTranslations, adminTranslations, webTranslations, ...extra].map(item => item[language]));
 
     return <LanguageContext.Provider value={{ language, setLanguage, t }}>{children}</LanguageContext.Provider>;
 }

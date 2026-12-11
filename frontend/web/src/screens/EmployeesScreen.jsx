@@ -262,10 +262,22 @@ function StatGrid({ stats, idleLabel, idle }) {
 
 export function StatisticScreen({ panel, id }) {
     const { t } = useLanguage();
+    const employee = panel.employees.find(row => row.id === id);
+    if (!employee) return <NotFound/>;
+    return (
+        <>
+            <PageHeader title={t.statisticTitle} back={`${t.navEmployees} / ${fullName(employee)}`} backPath={`employee/${id}`}><Person person={employee} name={fullName(employee)} size={44}/></PageHeader>
+            <StatisticCards employeeId={id} refreshKey={panel.appointments.length}/>
+        </>
+    );
+}
+
+// Karty statystyk pracownika (dziś, tydzień, miesiąc); używa ich też panel pracownika.
+export function StatisticCards({ employeeId, refreshKey }) {
+    const { t } = useLanguage();
     const [week, setWeek] = useState(0);
     const [month, setMonth] = useState(0);
     const [chosen, setChosen] = useState(null);
-    const employee = panel.employees.find(row => row.id === id);
     // Dzień instytucji (Warszawa), niezależnie od strefy komputera.
     const [y, m, d] = toDateKey().split("-").map(Number);
     const today = new Date(y, m - 1, d);
@@ -273,8 +285,7 @@ export function StatisticScreen({ panel, id }) {
     const weekDays = daysBetween(weekStart, addDays(weekStart, 7));
     const monthStart = new Date(y, m - 1 + month, 1);
     const monthDays = daysBetween(monthStart, new Date(y, m + month, 1));
-    const { data, error, loading } = useEmployeeDailyStats(employee ? id : null, [today, ...weekDays, ...monthDays], panel.appointments.length);
-    if (!employee) return <NotFound/>;
+    const { data, error, loading } = useEmployeeDailyStats(employeeId, [today, ...weekDays, ...monthDays], refreshKey);
 
     const of = date => data[calendarKey(date)] ?? null;
     const weekStats = aggregateStats(weekDays.map(of));
@@ -300,7 +311,6 @@ export function StatisticScreen({ panel, id }) {
     ];
     return (
         <>
-            <PageHeader title={t.statisticTitle} back={`${t.navEmployees} / ${fullName(employee)}`} backPath={`employee/${id}`}><Person person={employee} name={fullName(employee)} size={44}/></PageHeader>
             <ErrorText>{error}</ErrorText>
             <View style={{ gap: 24, opacity: loading ? 0.5 : 1 }} aria-busy={loading}>
                 <Card title={t.liveStatistic}><StatGrid stats={of(today)} idleLabel={t.statIdleTime} idle={of(today)?.idleMinutes}/></Card>

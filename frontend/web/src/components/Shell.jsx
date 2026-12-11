@@ -78,16 +78,15 @@ function Notifications() {
     );
 }
 
-export default function Shell({ panel, section, path, error, children }) {
+export default function Shell({ nav = NAV, institution, date, roleLabel, section, path, error, children }) {
     const { t } = useLanguage();
     const { user, signOut } = useAuth();
     const compact = useNarrow();
-    const { institution, dashboard } = panel;
     return (
         <View style={s.page}>
             <View role="navigation" style={[s.sidebar, compact && { width: 76, paddingHorizontal: 12 }]}>
                 <View style={{ paddingHorizontal: compact ? 0 : 16, paddingBottom: 28, alignItems: compact ? "center" : "flex-start" }}><Logo light size={compact ? 18 : 30}/></View>
-                {NAV.map(item => <NavItem key={item.path} compact={compact} label={t[item.label]} icon={item.icon} active={item.sections.includes(section)} onPress={() => go(item.path)}/>)}
+                {nav.map(item => <NavItem key={item.path} compact={compact} label={t[item.label]} icon={item.icon} active={item.sections.includes(section)} onPress={() => go(item.path)}/>)}
                 <View style={{ flex: 1 }}/>
                 <NavItem compact={compact} role="button" label={t.logout} icon="log-out" onPress={signOut}/>
             </View>
@@ -98,11 +97,11 @@ export default function Shell({ panel, section, path, error, children }) {
                         <T weight="SemiBold" numberOfLines={1}>{institution.name}</T>
                         <T size={12} color={C.muted} numberOfLines={1}>{institution.address}</T>
                     </View>
-                    {!compact && <Row style={s.date}><Icon name="calendar" size={16} color={C.purple}/><T size={13} weight="Medium" color={C.purple}>{formatDay(dashboard.date, t)}</T></Row>}
+                    {!compact && <Row style={s.date}><Icon name="calendar" size={16} color={C.purple}/><T size={13} weight="Medium" color={C.purple}>{formatDay(date, t)}</T></Row>}
                     <Notifications/>
                     <Row style={{ gap: 10 }}>
                         <Avatar person={user}/>
-                        {!compact && <View style={{ gap: 2 }}><T size={13} weight="SemiBold">{fullName(user)}</T><T size={12} color={C.muted}>{t.webAdministrator}</T></View>}
+                        {!compact && <View style={{ gap: 2 }}><T size={13} weight="SemiBold">{fullName(user)}</T><T size={12} color={C.muted}>{roleLabel}</T></View>}
                     </Row>
                 </View>
                 <ScrollView key={path} role="main" contentContainerStyle={s.content}>
