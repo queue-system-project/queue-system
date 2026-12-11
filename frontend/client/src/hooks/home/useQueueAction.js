@@ -11,7 +11,7 @@ export default function useQueueAction() {
     const { t } = useLanguage();
 
     const [queueAction, setQueueAction] = useState(null);
-    const [currentTime, setCurrentTime] = useState(Date.now());
+    const [currentTime, setCurrentTime] = useState(() => Date.now());
 
     const dismissedLastMinuteIds = useRef(new Set());
     const loadingQueueAction = useRef(false);

@@ -113,7 +113,7 @@ function AdminHomeScreen({ panel, navigation }) {
                     <StatCard label={t.statCompleted} value={appointments.completed}/>
                     <StatCard
                         label={t.statAvgDelay}
-                        value={`+ ${appointments.avgDelayMinutes} ${t.min}`}
+                        value={appointments.avgDelayMinutes == null ? "—" : `+ ${appointments.avgDelayMinutes} ${t.min}`}
                     />
                 </View>
                 <View style={[styles.statsRow, styles.statsRowSpaced]}>

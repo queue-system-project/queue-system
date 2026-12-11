@@ -26,33 +26,33 @@ export function LanguageProvider({ children }) {
     const [isLanguageReady, setIsLanguageReady] = useState(false);
 
     useEffect(() => {
+        const loadLanguage = async () => {
+            try {
+                const savedLanguage = await AsyncStorage.getItem(
+                    LANGUAGE_STORAGE_KEY
+                );
+
+                if (savedLanguage) {
+                    setLanguageState(savedLanguage);
+                    return;
+                }
+
+                const deviceLanguage =
+                    Localization.getLocales()[0]?.languageCode;
+
+                const defaultLanguage =
+                    deviceLanguage === "pl" ? "pl" : "en";
+
+                setLanguageState(defaultLanguage);
+            } catch (error) {
+                setLanguageState("en");
+            } finally {
+                setIsLanguageReady(true);
+            }
+        };
+
         loadLanguage();
     }, []);
-
-    const loadLanguage = async () => {
-        try {
-            const savedLanguage = await AsyncStorage.getItem(
-                LANGUAGE_STORAGE_KEY
-            );
-
-            if (savedLanguage) {
-                setLanguageState(savedLanguage);
-                return;
-            }
-
-            const deviceLanguage =
-                Localization.getLocales()[0]?.languageCode;
-
-            const defaultLanguage =
-                deviceLanguage === "pl" ? "pl" : "en";
-
-            setLanguageState(defaultLanguage);
-        } catch (error) {
-            setLanguageState("en");
-        } finally {
-            setIsLanguageReady(true);
-        }
-    };
 
     const changeLanguage = async (newLanguage) => {
         setLanguageState(newLanguage);

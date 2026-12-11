@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useRef, useState } from "react";
+import React, { createContext, useContext, useState } from "react";
 import {
     Animated,
     Text,
@@ -15,7 +15,7 @@ export function MessageProvider({ children }) {
         type: "success",
     });
 
-    const translateY = useRef(new Animated.Value(-120)).current;
+    const [translateY] = useState(() => new Animated.Value(-120));
 
     const showMessage = (text, type = "success") => {
         setMessage({
