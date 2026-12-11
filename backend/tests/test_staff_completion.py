@@ -168,6 +168,36 @@ def test_analytics_has_real_local_hours_work_time_and_shared_capacity(env):
     assert env.client.get(path, headers=env.headers('outsider')).status_code == 403
 
 
+def test_removed_employee_leaves_institution_analytics_but_keeps_history(env):
+    ident = str(env.ids['employee'])
+    base = f"/api/institutions/{env.ids['institution']}/analytics"
+    listed = lambda path: [row['employee_id'] for row in env.client.get(path, headers=env.headers('admin')).json()['employees']]
+    assert ident in listed(base)
+    assert env.client.delete(f'/api/employees/{ident}', headers=env.headers('admin')).status_code == 204
+    assert ident not in listed(base)
+    assert listed(f'/api/employees/{ident}/analytics') == [ident]
+
+
+def test_client_times_are_marked_as_utc(env):
+    from uuid import UUID
+    from datetime import datetime
+    entry = join(env)
+    moment = datetime(2026, 12, 11, 7, 0)
+    async def prepare():
+        async with env.sessions.begin() as db:
+            row = await db.get(QueueEntry, UUID(entry['id']))
+            row.scheduled_at = row.estimated_start_at = moment
+            db.add(Visit(queue_entry_id=row.id, service_id=row.service_id, employee_id=env.ids['employee'],
+                client_id=row.client_id, status='done', actual_start=moment, actual_end=moment))
+    asyncio.run(prepare())
+    headers = env.headers('alice')
+    active = env.client.get('/api/visit/appointments', headers=headers).json()[0]
+    assert active['scheduled_at'] == active['estimated_start_at'] == '2026-12-11T07:00:00Z'
+    assert active['confirmation_expires_at'] is None
+    done = env.client.get('/api/visit/history', headers=headers).json()[0]
+    assert done['actual_start'] == done['actual_end'] == '2026-12-11T07:00:00Z'
+
+
 def test_appointment_cards_are_private_paginated_and_link_the_visit(env):
     from uuid import UUID
     entry = join(env)

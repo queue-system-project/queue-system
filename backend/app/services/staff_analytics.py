@@ -23,7 +23,10 @@ async def analytics(db, institution_id, day, employee_id=None, now=None):
     visit_query = select(Visit).join(Service, Service.id == Visit.service_id).where(
         Service.institution_id == institution_id, Visit.actual_start < end,
         (Visit.actual_end.is_(None) | (Visit.actual_end >= start)))
-    if employee_id is not None:
+    if employee_id is None:
+        # Usunięty pracownik zachowuje historię, ale nie należy już do zestawienia instytucji.
+        staff_query = staff_query.where(Employee.employee_status == "active", User.is_active.is_(True))
+    else:
         staff_query = staff_query.where(Employee.id == employee_id)
         entry_query = entry_query.where(QueueEntry.employee_id == employee_id)
         visit_query = visit_query.where(Visit.employee_id == employee_id)

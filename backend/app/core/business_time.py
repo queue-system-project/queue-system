@@ -12,6 +12,11 @@ def business_date(value=None):
     return aware.astimezone(ZONE).date()
 
 
+def utc_iso(value):
+    # Baza zapisuje UTC bez strefy; jawny sufiks zapobiega przesunięciu godzin na telefonie.
+    return value.isoformat() + "Z" if value is not None else None
+
+
 def local_boundary(day, clock=time.min, *, closing=False):
     local = datetime.combine(day, clock)
     # Nieistniejącą godzinę wiosną przytnij do końca luki. Jesienią obejmij

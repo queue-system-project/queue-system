@@ -27,7 +27,7 @@ from sqlalchemy import select, text, func
 from sqlalchemy.orm import aliased
 from app.models.review import InstitutionReview
 
-from app.core.business_time import business_date
+from app.core.business_time import business_date, utc_iso
 from app.models.catalog import (
     Service,
     Institution,
@@ -628,15 +628,13 @@ async def get_client_appointments(
                 row["queue_date"],
 
             "scheduled_at":
-                row["scheduled_at"],
+                utc_iso(row["scheduled_at"]),
 
             "estimated_start_at":
-                row["estimated_start_at"],
+                utc_iso(row["estimated_start_at"]),
 
             "initial_estimated_start_at":
-                row[
-                    "initial_estimated_start_at"
-                ],
+                utc_iso(row["initial_estimated_start_at"]),
 
             "estimated_wait_time":
                 row["estimated_wait_time"],
@@ -646,13 +644,13 @@ async def get_client_appointments(
                 row["delay_time"] or 0,
 
             "eta_updated_at":
-                row["eta_updated_at"],
+                utc_iso(row["eta_updated_at"]),
 
             "confirmation_sent_at":
-                row["confirmation_sent_at"],
+                utc_iso(row["confirmation_sent_at"]),
 
             "confirmation_expires_at":
-                row["confirmation_expires_at"],
+                utc_iso(row["confirmation_expires_at"]),
 
             "client_note":
                 row["client_note"],
@@ -1146,10 +1144,10 @@ async def get_visit_history(
                 row["employee_id"],
 
             "actual_start":
-                row["actual_start"],
+                utc_iso(row["actual_start"]),
 
             "actual_end":
-                row["actual_end"],
+                utc_iso(row["actual_end"]),
 
             "actual_duration":
                 row["actual_duration"],

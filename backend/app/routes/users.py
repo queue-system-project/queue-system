@@ -171,9 +171,6 @@ async def login(
 
     user = result.scalar_one_or_none()
 
-    print("FORGOT LOGIN:", repr(data.login))
-    print("FORGOT USER FOUND:", user is not None)
-
     if user is None:
         raise unauthorized()
 

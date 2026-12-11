@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.business_time import business_date, day_bounds
+from app.core.business_time import business_date, day_bounds, utc_iso
 from app.models.catalog import (
     Institution,
     Service,
@@ -647,11 +647,7 @@ async def get_service_month_availability(
                 "is_full":
                     is_full,
 
-                "estimated_start_at": (
-                    estimated_start_at.isoformat()
-                    if estimated_start_at is not None
-                    else None
-                ),
+                "estimated_start_at": utc_iso(estimated_start_at),
             }
         )
 
