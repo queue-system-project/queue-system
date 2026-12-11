@@ -1,5 +1,60 @@
 # System zarządzania kolejkami
 
+## Uruchomienie lokalne
+
+Projekt składa się z czterech części: backendu (FastAPI + PostgreSQL), aplikacji mobilnej
+(`frontend/client`) oraz dwóch paneli webowych: administratora (`frontend/web`, port 8082)
+i pracownika (`frontend/web-employee`, port 8083). Panele webowe korzystają z API, magazynu danych
+i tłumaczeń aplikacji mobilnej, a panel pracownika dodatkowo z komponentów panelu administratora,
+dlatego wszystkie trzy foldery muszą leżeć obok siebie w `frontend`.
+
+Wymagania: Python 3.11+, Node.js 20+ i PostgreSQL.
+
+1. **Baza danych.** Utwórz bazę `queue_system`, zastosuj migracje z `backend/migrations`
+   po kolei (001–017), a potem dane demonstracyjne:
+
+   ```sh
+   psql -d queue_system -f backend/migrations/001_....sql   # kolejno wszystkie pliki
+   psql -d queue_system -f backend/scripts/seed_queue_demo_v2.sql
+   ```
+
+2. **Backend** (katalog `backend`). Skopiuj `.env.example` do `.env`, uzupełnij `DATABASE_URL`
+   i `JWT_SECRET`, a następnie:
+
+   ```sh
+   python -m venv .venv
+   .venv\Scripts\activate          # Linux/macOS: source .venv/bin/activate
+   python -m pip install -r requirements-dev.txt
+   python -m uvicorn app.main:app --port 8000
+   ```
+
+   API działa pod adresem http://localhost:8000 (dokumentacja: http://localhost:8000/docs).
+
+3. **Panel administratora** (katalog `frontend/web`):
+
+   ```sh
+   npm install
+   npm start        # http://localhost:8082
+   ```
+
+4. **Panel pracownika** (katalog `frontend/web-employee`):
+
+   ```sh
+   npm install
+   npm start        # http://localhost:8083
+   ```
+
+   Logowanie kontem z rolą pracownika (np. `employee1a@queue-demo-v2.example` z danych
+   demonstracyjnych). Hasła kont demonstracyjnych nie są zapisane w repozytorium.
+
+5. **Aplikacja mobilna** (katalog `frontend/client`): `npm install`, a potem `npx expo start`.
+
+Panele webowe łączą się domyślnie z `http://127.0.0.1:8000`. Inny adres backendu ustawia się
+w pliku `.env` danego panelu (wzór w `.env.example`, zmienna `EXPO_PUBLIC_API_URL`).
+Testy i lint paneli: `npm test` oraz `npm run lint` w katalogu panelu.
+
+## Dokumentacja
+
 Powiadomienia i aktualizacje w czasie rzeczywistym opisano w
 [docs/notifications-realtime.md](docs/notifications-realtime.md).
 Przed uruchomieniem należy zastosować brakujące migracje 001–014 w kolejności numerów.
