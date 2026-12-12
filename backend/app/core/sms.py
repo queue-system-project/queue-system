@@ -29,8 +29,8 @@ async def send_code(recipient, code, purpose, language="en"):
     def send():
         api = service()
         # Nie wysyłamy kodu, którego czterocyfrowy formularz nie przyjmie.
-        if api.fetch().code_length != 4:
-            raise HTTPException(503, "SMS service must use four-digit codes")
+        if api.fetch().code_length != 6:
+            raise HTTPException(503, "SMS service must use six-digit codes")
         return api.verifications.create(to=recipient, channel="sms", locale=language).sid
     try:
         # Synchroniczny SDK nie blokuje pętli obsługującej HTTP i WebSocket.

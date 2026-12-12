@@ -41,7 +41,37 @@ export default function QueueScreen({ panel }) {
     // Następny jest pierwszy potwierdzony klient; wizytę można zacząć dopiero po zakończeniu bieżącej.
     const next = entries.find(row => row.raw_status === "confirmed") ?? entries.find(row => UPCOMING.includes(row.status)) ?? null;
     const canStart = shiftActive && !current && next?.raw_status === "confirmed";
-    const rows = entries.filter(row => matches(clientName(row, t), search));
+    const statusPriority = {
+        in_service: 0,
+        confirmed: 1,
+        waiting: 2,
+        done: 3,
+        completed: 3,
+        cancelled: 4,
+        missed: 5,
+        skipped: 5,
+    };
+
+    const rows = entries
+        .filter(row => matches(clientName(row, t), search))
+        .sort((a, b) => {
+            const priorityA = statusPriority[a.status] ?? 6;
+            const priorityB = statusPriority[b.status] ?? 6;
+
+            if (priorityA !== priorityB) {
+                return priorityA - priorityB;
+            }
+
+            if (!a.start) return b.start ? 1 : 0;
+            if (!b.start) return -1;
+
+            const timeA = new Date(a.start).getTime();
+            const timeB = new Date(b.start).getTime();
+
+            return priorityA <= 2
+                ? timeA - timeB
+                : timeB - timeA;
+        });
     const services = employee.services.map(row => row.name).join(", ");
     const start = () => run(async () => { await startAppointment(next.id); go("appointment"); });
 
@@ -73,7 +103,7 @@ export default function QueueScreen({ panel }) {
                                 <Stat label={t.delayTime} value={delay(stats.delayMinutes, t)} bg={C.purple}/>
                             </> : <>
                                 <Stat label={t.statTotal} value={stats.totalToday ?? 0} bg={C.purple}/>
-                                <Stat label={t.maxDelayTime} value={minutes(stats.maxDelayMinutes ?? 0, t)} bg={C.purple}/>
+                                <Stat label={t.maxDelayTime} value={delay(stats.maxDelayMinutes ?? 0, t)} bg={C.purple}/>
                             </>}
                         </Stats>
                         <View style={{ backgroundColor: C.purple, borderRadius: 16, padding: 20 }}>

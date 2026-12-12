@@ -66,7 +66,7 @@ async def issue(db, user, purpose, *, channel=None, login=None):
     row.expires_at = now + timedelta(minutes=10)
     row.attempts = 0
     if channel == "email":
-        code = f"{secrets.randbelow(10000):04d}"
+        code = f"{secrets.randbelow(10000):06d}"
         row.code_hash = digest(user.id, purpose, code)
         await mail.send_code(recipient, code, purpose, user.language)
     else:

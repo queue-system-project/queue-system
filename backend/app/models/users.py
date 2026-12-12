@@ -47,7 +47,7 @@ class User(Base):
     # Potwierdzenie konta nie oznacza potwierdzenia obu zapisanych kontaktów.
     email_verified_at = Column(DateTime)
     phone_verified_at = Column(DateTime)
-    verification_code = Column(String(4))
+    verification_code = Column(String(6))
 
     is_active = Column(Boolean, default=True)
 

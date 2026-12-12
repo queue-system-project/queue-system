@@ -19,12 +19,12 @@ function CodeInput({ value, onChange, error, onSubmit }) {
     return (
         <View style={{ flexDirection: "row", gap: 16, justifyContent: "center" }}>
             {[0, 1, 2, 3].map(i => (
-                <View key={i} aria-hidden style={[s.digit, i === Math.min(value.length, 3) && { borderColor: C.purple }, error && s.digitError]}>
+                <View key={i} aria-hidden style={[s.digit, i === Math.min(value.length, 5) && { borderColor: C.purple }, error && s.digitError]}>
                     <T size={24} weight="SemiBold">{value[i] ?? ""}</T>
                 </View>
             ))}
             {/* Jedno niewidoczne pole nad kratkami: działa wklejanie i autouzupełnianie kodu. */}
-            <TextInput ref={input} aria-label={t.webDigit} aria-invalid={!!error} value={value} maxLength={4} inputMode="numeric" autoComplete="one-time-code"
+            <TextInput ref={input} aria-label={t.webDigit} aria-invalid={!!error} value={value} maxLength={6} inputMode="numeric" autoComplete="one-time-code"
                 onChangeText={text => onChange(text.replace(/\D/g, ""))} onSubmitEditing={onSubmit} style={s.hiddenInput}/>
         </View>
     );
@@ -81,7 +81,7 @@ export default function AuthScreen() {
         }, t.forgotPasswordError);
     };
     const submitCode = () => {
-        if (code.length !== 4) return setError(t.codeError);
+        if (code.length !== 6) return setError(t.codeError);
         return run(async () => {
             await verifyResetCodeUser({ login: normalizeLogin(login), code });
             show("reset");
@@ -174,7 +174,22 @@ const s = StyleSheet.create({
     main: { flexGrow: 1, padding: 32 },
     center: { flex: 1, alignItems: "center", justifyContent: "center", paddingVertical: 32 },
     form: { width: "100%", maxWidth: 400, gap: 20 },
-    digit: { width: 64, height: 64, borderRadius: 20, borderWidth: 1, borderColor: C.border, alignItems: "center", justifyContent: "center" },
+    digit: {
+        width: 48,
+        height: 56,
+        borderRadius: 16,
+        borderWidth: 1,
+        borderColor: C.border,
+        alignItems: "center",
+        justifyContent: "center"
+    },
+
+    hiddenInput: {
+        position: "absolute",
+        top: 0,
+        width: "100%",
+        height: 56,
+        opacity: 0
+    },
     digitError: { borderColor: C.danger, backgroundColor: "#FFF8F7" },
-    hiddenInput: { position: "absolute", top: 0, width: 304, height: 64, opacity: 0 },
 });

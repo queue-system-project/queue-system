@@ -322,7 +322,7 @@ ALTER TABLE public.notifications OWNER TO postgres;
 CREATE TABLE public.password_resets (
     id uuid DEFAULT public.uuid_generate_v4() NOT NULL,
     user_id uuid,
-    verification_code character varying(4),
+    verification_code character varying(6),
     expires_at timestamp without time zone,
     used boolean DEFAULT false,
     created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP

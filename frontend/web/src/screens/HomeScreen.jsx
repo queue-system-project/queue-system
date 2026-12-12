@@ -28,7 +28,7 @@ export default function HomeScreen({ panel }) {
                     <Stat label={t.statInProgress} value={appointments.inProgress} color={C.greenText}/>
                     <Stat label={t.statMissed} value={appointments.missed} color={C.muted}/>
                     <Stat label={t.statCancelled} value={appointments.cancelled} color={C.danger}/>
-                    <Stat label={t.statAvgDelay} value={delay(appointments.avgDelayMinutes, t)}/>
+                    <Stat label={t.statAvgDelay} value={`${Math.max(0, appointments.avgDelayMinutes ?? 0)} min`}/>
                 </Stats>
             </Card>
             <Columns>

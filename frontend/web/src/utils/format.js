@@ -21,4 +21,4 @@ export const formatDate = (value, t) => parse(value)?.toLocaleDateString(t.local
 // Dzień instytucji ("YYYY-MM-DD") bez przeliczania strefy.
 export const formatDay = (value, t) => (value ? new Date(`${value}T12:00:00Z`).toLocaleDateString(t.locale, { day: "numeric", month: "long", year: "numeric" }) : "—");
 export const minutes = (value, t) => (value == null ? "—" : `${Math.round(value)} ${t.min}`);
-export const delay = (value, t) => (value == null ? "—" : `+ ${Math.round(value)} ${t.min}`);
+export const delay = (value, t) => (value == null ? "—" : `${Math.max(0, Math.round(value))} ${t.min}`);

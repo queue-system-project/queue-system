@@ -34,7 +34,40 @@ function QueueDetails({ panel, queue }) {
     }, [institutionId, service.id, queue.queue]);
 
     const hourly = toHourlyPoints(history);
-    const appointments = panel.appointments.filter(row => row.queue_id === queue.id && matches(fullName(row.client), search));
+    const statusPriority = {
+        in_service: 0,
+        confirmed: 1,
+        waiting: 2,
+        done: 3,
+        completed: 3,
+        cancelled: 4,
+        missed: 5,
+        skipped: 5,
+    };
+
+    const appointments = panel.appointments
+        .filter(row =>
+            row.queue_id === queue.id &&
+            matches(fullName(row.client), search)
+        )
+        .sort((a, b) => {
+            const priorityA = statusPriority[a.status] ?? 6;
+            const priorityB = statusPriority[b.status] ?? 6;
+
+            if (priorityA !== priorityB) {
+                return priorityA - priorityB;
+            }
+
+            if (!a.start) return b.start ? 1 : 0;
+            if (!b.start) return -1;
+
+            const timeA = new Date(a.start).getTime();
+            const timeB = new Date(b.start).getTime();
+
+            return priorityA <= 2
+                ? timeA - timeB
+                : timeB - timeA;
+        });
     return (
         <>
             <Card>

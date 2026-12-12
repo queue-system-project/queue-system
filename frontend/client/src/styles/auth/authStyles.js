@@ -352,20 +352,24 @@ export const authStyles = StyleSheet.create({
     },
 
     codeCenterBlock: {
+        width: "100%",
         alignItems: "center",
+        paddingHorizontal: 24,
     },
 
     codeRow: {
         flexDirection: "row",
         justifyContent: "center",
         alignItems: "center",
-        gap: 15,
-        marginBottom: 18,
+        width: "100%",
+        gap: 8,
     },
 
     codeBox: {
-        width: 58,
-        height: 58,
+        flex: 1,
+        minWidth: 0,
+        maxWidth: 48,
+        height: 56,
         borderWidth: 1,
         borderColor: "#E5E5E5",
         borderRadius: 12,
@@ -374,9 +378,9 @@ export const authStyles = StyleSheet.create({
     },
 
     codeText: {
-        fontSize: 22,
-        color: "#111111",
-        fontFamily: "Montserrat-SemiBold",
+        fontSize: 24,
+        fontWeight: "600",
+        color: "#171717",
     },
 
     resendText: {

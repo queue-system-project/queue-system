@@ -68,7 +68,7 @@ class ForgotPasswordResponse(BaseModel):
 class VerifyRequest(BaseModel):
     login: str
     # Cztery cyfry zgodnie z kontraktem; typ tekstowy zachowuje zera na początku.
-    code: str = Field(pattern=r"^[0-9]{4}$")
+    code: str = Field(pattern=r"^[0-9]{6}$")
 
 
 class VerifyResponse(BaseModel):
@@ -79,7 +79,7 @@ class VerifyResponse(BaseModel):
 class VerifyResetCodeRequest(BaseModel):
     login: str
     # Cztery cyfry zgodnie z kontraktem; typ tekstowy zachowuje zera na początku.
-    code: str = Field(pattern=r"^[0-9]{4}$")
+    code: str = Field(pattern=r"^[0-9]{6}$")
 
 
 class VerifyResetCodeResponse(BaseModel):
@@ -89,7 +89,7 @@ class VerifyResetCodeResponse(BaseModel):
 class ResetPasswordRequest(BaseModel):
     login: str
     # Taka sama walidacja kodu jak przy jego wcześniejszym sprawdzeniu.
-    verification_code: str = Field(pattern=r"^[0-9]{4}$")
+    verification_code: str = Field(pattern=r"^[0-9]{6}$")
     new_password: str = Field(min_length=6, max_length=60)
 
 class ResetPasswordResponse(BaseModel):

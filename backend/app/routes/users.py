@@ -515,15 +515,34 @@ async def delete_account(
             )
 
         user.is_active = False
+        user.is_verified = False
+
+        user.email = None
+        user.phone = None
+
+        user.email_verified_at = None
+        user.phone_verified_at = None
+        user.verification_code = None
+
+        user.profile_image = None
+        user.password_hash = hash_password(
+            secrets.token_urlsafe(32)
+        )
+
+        await db.execute(
+            text("""
+                DELETE FROM auth_challenges
+                WHERE user_id = :user_id
+            """),
+            {"user_id": user.id},
+        )
 
         await db.execute(
             text("""
                 DELETE FROM refresh_tokens
                 WHERE user_id = :user_id
             """),
-            {
-                "user_id": user.id,
-            },
+            {"user_id": user.id},
         )
 
     return {

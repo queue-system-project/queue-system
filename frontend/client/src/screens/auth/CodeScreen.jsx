@@ -34,10 +34,10 @@ export default function CodeScreen({ navigation, route }) {
     };
 
     const handleCodeChange = value => {
-        const onlyNumbers = value.replace(/[^0-9]/g, "").slice(0, 4);
+        const onlyNumbers = value.replace(/[^0-9]/g, "").slice(0, 6);
         setCode(onlyNumbers);
 
-        if (onlyNumbers.length === 4) {
+        if (onlyNumbers.length === 6) {
             inputRef.current?.blur();
             Keyboard.dismiss();
         }
@@ -66,7 +66,7 @@ export default function CodeScreen({ navigation, route }) {
     };
 
     const handleVerify = async () => {
-        if (code.length !== 4) {
+        if (code.length !== 6) {
             showMessage(t.codeError, "error");
             return;
         }
@@ -124,7 +124,7 @@ export default function CodeScreen({ navigation, route }) {
                         activeOpacity={1}
                         onPress={() => inputRef.current?.focus()}
                     >
-                        {[0, 1, 2, 3].map(index => (
+                        {Array.from({ length: 6 }, (_, index) => (
                             <View key={index} style={styles.codeBox}>
                                 <Text style={styles.codeText}>{code[index] || ""}</Text>
                             </View>
@@ -148,7 +148,7 @@ export default function CodeScreen({ navigation, route }) {
                     value={code}
                     onChangeText={handleCodeChange}
                     keyboardType="number-pad"
-                    maxLength={4}
+                    maxLength={6}
                     style={styles.hiddenInput}
                 />
 

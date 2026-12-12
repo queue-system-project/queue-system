@@ -39,14 +39,14 @@ export const authTranslations = {
         termsTextEnd: "and agree to them",
 
         codeTitle: "Enter Code",
-        codeSubtitle: "Please enter the 4-digit code we sent you via SMS or e-mail.",
+        codeSubtitle: "Please enter the 6-digit code we sent you via SMS or e-mail.",
         noCode: "Didn’t receive the code?",
         resend: "Resend",
         confirmButton: "Confirm",
         back: "Back",
 
         resendCodeError: "Could not resend the verification code.",
-        codeError: "Please enter the 4-digit code.",
+        codeError: "Please enter the 6-digit code.",
         verificationError: "Could not verify the code.",
 
         resetCodeCorrect: "Verification code is correct.",
@@ -129,14 +129,14 @@ export const authTranslations = {
         termsTextEnd: "i akceptuję je",
 
         codeTitle: "Wpisz kod",
-        codeSubtitle: "Wpisz 4-cyfrowy kod wysłany SMS-em lub e-mailem.",
+        codeSubtitle: "Wpisz 6-cyfrowy kod wysłany SMS-em lub e-mailem.",
         noCode: "Nie otrzymałeś/łaś kodu?",
         resend: "Wyślij ponownie",
         confirmButton: "Potwierdź",
         back: "Wróć",
 
         resendCodeError: "Nie udało się ponownie wysłać kodu weryfikacyjnego.",
-        codeError: "Wpisz 4-cyfrowy kod.",
+        codeError: "Wpisz 6-cyfrowy kod.",
         verificationError: "Nie udało się zweryfikować kodu.",
 
         resetCodeCorrect: "Kod weryfikacyjny jest poprawny.",
